@@ -1,5 +1,8 @@
-﻿.venv/
+.venv/
 __pycache__/
 .env
 docs/
 store/
+AGENTS.md
+SYSTEM_ARCHITECTURE.md
+FOLDER_STRUCTURE.md
