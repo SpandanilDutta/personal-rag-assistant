@@ -4,6 +4,7 @@ __pycache__/
 docs/
 store/
 AGENTS.md
+DEV_CHANGELOG.md
 SYSTEM_ARCHITECTURE.md
 FOLDER_STRUCTURE.md
 REQUIREMENTS.md

@@ -1,0 +1,164 @@
+"""CLI entrypoint for ingesting documents and asking questions."""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+# Allow running directly as `python -m src.rag.cli` from repository root
+_SRC_DIR = Path(__file__).resolve().parent.parent
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from rag.adapters.embedder_st import SentenceTransformerEmbedder
+from rag.adapters.llm_gemini import GeminiLLMClient
+from rag.adapters.llm_groq import GroqLLMClient
+from rag.adapters.llm_ollama import OllamaLLMClient
+from rag.adapters.store_chroma import ChromaVectorStore
+from rag.config import Settings, load_settings
+from rag.generation.answer import answer_question
+from rag.ingest.pipeline import run_ingest
+from rag.interfaces import LLMClient
+from rag.retrieval.vector import VectorRetriever
+
+
+def create_llm_client(settings: Settings) -> LLMClient:
+    """Instantiate the configured LLMClient adapter."""
+    provider = settings.llm.provider
+    if provider == "gemini":
+        return GeminiLLMClient(
+            api_key=settings.llm.gemini_api_key,
+            model=settings.llm.gemini_model,
+            temperature=settings.llm.temperature,
+            max_tokens=settings.llm.max_tokens,
+        )
+    if provider == "groq":
+        return GroqLLMClient(
+            api_key=settings.llm.groq_api_key,
+            model=settings.llm.groq_model,
+            temperature=settings.llm.temperature,
+            max_tokens=settings.llm.max_tokens,
+            timeout_seconds=settings.llm.timeout_seconds,
+        )
+    if provider == "ollama":
+        return OllamaLLMClient(
+            base_url=settings.llm.ollama_base_url,
+            model=settings.llm.ollama_model,
+            temperature=settings.llm.temperature,
+            max_tokens=settings.llm.max_tokens,
+            timeout_seconds=settings.llm.timeout_seconds,
+        )
+    raise ValueError(f"Unsupported LLM provider: {provider}")
+
+
+def _build_runtime(settings: Settings) -> tuple[SentenceTransformerEmbedder, ChromaVectorStore]:
+    embedder = SentenceTransformerEmbedder(
+        model_name=settings.embedding.model_name,
+        device=settings.embedding.device,
+        batch_size=settings.embedding.batch_size,
+    )
+    store = ChromaVectorStore(
+        persist_dir=settings.vector_store.persist_dir,
+        collection_name=settings.vector_store.collection_name,
+    )
+    return embedder, store
+
+
+def _cmd_ingest(settings: Settings) -> int:
+    embedder, store = _build_runtime(settings)
+    summary = run_ingest(settings, embedder, store)
+    print(
+        f"Ingest complete: processed={summary.processed_files}, "
+        f"skipped={summary.skipped_files}, deleted={summary.deleted_files}, "
+        f"chunks_upserted={summary.chunks_upserted}"
+    )
+    if summary.errors:
+        print("Errors:", file=sys.stderr)
+        for err in summary.errors:
+            print(f"  - {err}", file=sys.stderr)
+        return 1
+    return 0
+
+
+def _print_result(question: str, retriever: VectorRetriever, llm: LLMClient, settings: Settings, pasted_code: str | None = None) -> None:
+    result = answer_question(question, retriever, llm, settings, pasted_code=pasted_code)
+    print(f"\n[Intent: {result.intent.value}]")
+    print(result.answer)
+    if result.citations:
+        print(f"\nVerified citations: {', '.join(result.citations)}")
+    if result.invalid_citations:
+        print(f"Stripped invalid citations: {', '.join(result.invalid_citations)}")
+
+
+def _cmd_ask(settings: Settings, question: str, code_file: Path | None) -> int:
+    embedder, store = _build_runtime(settings)
+    llm = create_llm_client(settings)
+    retriever = VectorRetriever(embedder, store, top_k=settings.retrieval.top_k)
+    pasted_code = code_file.read_text(encoding="utf-8") if code_file else None
+    _print_result(question, retriever, llm, settings, pasted_code=pasted_code)
+    return 0
+
+
+def _cmd_chat(settings: Settings) -> int:
+    embedder, store = _build_runtime(settings)
+    llm = create_llm_client(settings)
+    retriever = VectorRetriever(embedder, store, top_k=settings.retrieval.top_k)
+
+    print("Personal RAG Assistant (Phase 1 CLI). Type 'exit' to quit, '/code' to paste a snippet.")
+    while True:
+        try:
+            user_input = input("\nYou> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print("\nGoodbye.")
+            return 0
+
+        if not user_input:
+            continue
+        if user_input.lower() in {"exit", "quit", "/exit", "/quit"}:
+            print("Goodbye.")
+            return 0
+
+        pasted_code: str | None = None
+        question = user_input
+        if user_input == "/code":
+            print("Paste your code below. End with a single line containing 'EOF':")
+            lines: list[str] = []
+            while True:
+                line = input()
+                if line.strip() == "EOF":
+                    break
+                lines.append(line)
+            pasted_code = "\n".join(lines)
+            question = input("Question about this code> ").strip() or "Explain this code."
+
+        _print_result(question, retriever, llm, settings, pasted_code=pasted_code)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description="Personal RAG Assistant CLI")
+    parser.add_argument("--config", default="config.yaml", help="Path to config.yaml")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("ingest", help="Scan docs/ and update the local vector index")
+
+    ask_parser = sub.add_parser("ask", help="Ask a single question")
+    ask_parser.add_argument("question", help="Question to ask")
+    ask_parser.add_argument("--code", type=Path, default=None, help="Optional path to a code file")
+
+    sub.add_parser("chat", help="Start interactive Q&A session")
+
+    args = parser.parse_args(argv)
+    settings = load_settings(config_path=args.config)
+
+    if args.command == "ingest":
+        return _cmd_ingest(settings)
+    if args.command == "ask":
+        return _cmd_ask(settings, args.question, args.code)
+    if args.command == "chat":
+        return _cmd_chat(settings)
+    return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

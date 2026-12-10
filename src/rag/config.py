@@ -1,0 +1,157 @@
+"""Typed configuration loader combining config.yaml and .env."""
+
+from __future__ import annotations
+
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import yaml
+from dotenv import load_dotenv
+
+VALID_LLM_PROVIDERS = ("gemini", "groq", "ollama")
+
+
+@dataclass(frozen=True)
+class LLMSettings:
+    provider: str
+    gemini_model: str
+    groq_model: str
+    ollama_model: str
+    ollama_base_url: str
+    gemini_api_key: str
+    groq_api_key: str
+    temperature: float
+    max_tokens: int
+    timeout_seconds: int
+
+
+@dataclass(frozen=True)
+class EmbeddingSettings:
+    model_name: str
+    device: str
+    batch_size: int
+
+
+@dataclass(frozen=True)
+class VectorStoreSettings:
+    persist_dir: Path
+    collection_name: str
+
+
+@dataclass(frozen=True)
+class IngestSettings:
+    docs_dir: Path
+    manifest_path: Path
+    chunk_target_tokens: int
+    chunk_min_tokens: int
+    chunk_max_tokens: int
+    chunk_overlap_ratio: float
+
+
+@dataclass(frozen=True)
+class RetrievalSettings:
+    top_k: int
+    min_relevance_score: float
+
+
+@dataclass(frozen=True)
+class Settings:
+    llm: LLMSettings
+    embedding: EmbeddingSettings
+    vector_store: VectorStoreSettings
+    ingest: IngestSettings
+    retrieval: RetrievalSettings
+
+
+def load_settings(
+    config_path: Path | str = Path("config.yaml"),
+    env_path: Path | str | None = Path(".env"),
+) -> Settings:
+    """Load non-secret settings from YAML and secrets/overrides from .env."""
+    if env_path is not None:
+        load_dotenv(dotenv_path=env_path, override=False)
+    else:
+        load_dotenv(override=False)
+
+    cfg_file = Path(config_path)
+    raw: dict[str, Any] = {}
+    if cfg_file.exists():
+        with cfg_file.open("r", encoding="utf-8") as fh:
+            loaded = yaml.safe_load(fh)
+            if isinstance(loaded, dict):
+                raw = loaded
+
+    llm_raw = raw.get("llm", {})
+    emb_raw = raw.get("embedding", {})
+    vs_raw = raw.get("vector_store", {})
+    ing_raw = raw.get("ingest", {})
+    ret_raw = raw.get("retrieval", {})
+
+    provider = os.getenv("LLM_PROVIDER") or str(llm_raw.get("provider", "gemini"))
+    provider = provider.strip().lower()
+    if provider not in VALID_LLM_PROVIDERS:
+        raise ValueError(
+            f"Unsupported LLM provider '{provider}'. Must be one of {VALID_LLM_PROVIDERS}."
+        )
+
+    ollama_base_url = os.getenv("OLLAMA_BASE_URL") or str(
+        llm_raw.get("ollama_base_url", "http://localhost:11434")
+    )
+
+    llm = LLMSettings(
+        provider=provider,
+        gemini_model=str(llm_raw.get("gemini_model", "gemini-2.5-flash")),
+        groq_model=str(llm_raw.get("groq_model", "llama-3.1-8b-instant")),
+        ollama_model=str(llm_raw.get("ollama_model", "llama3.1:8b")),
+        ollama_base_url=ollama_base_url.rstrip("/"),
+        gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
+        groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
+        temperature=float(llm_raw.get("temperature", 0.2)),
+        max_tokens=int(llm_raw.get("max_tokens", 1024)),
+        timeout_seconds=int(llm_raw.get("timeout_seconds", 60)),
+    )
+
+    embedding = EmbeddingSettings(
+        model_name=str(emb_raw.get("model_name", "BAAI/bge-small-en-v1.5")),
+        device=str(emb_raw.get("device", "cpu")),
+        batch_size=int(emb_raw.get("batch_size", 32)),
+    )
+
+    vector_store = VectorStoreSettings(
+        persist_dir=Path(vs_raw.get("persist_dir", "store/chroma")),
+        collection_name=str(vs_raw.get("collection_name", "personal_rag")),
+    )
+
+    ingest = IngestSettings(
+        docs_dir=Path(ing_raw.get("docs_dir", "docs")),
+        manifest_path=Path(ing_raw.get("manifest_path", "store/manifest.json")),
+        chunk_target_tokens=int(ing_raw.get("chunk_target_tokens", 400)),
+        chunk_min_tokens=int(ing_raw.get("chunk_min_tokens", 250)),
+        chunk_max_tokens=int(ing_raw.get("chunk_max_tokens", 500)),
+        chunk_overlap_ratio=float(ing_raw.get("chunk_overlap_ratio", 0.12)),
+    )
+
+    if ingest.chunk_min_tokens <= 0 or ingest.chunk_max_tokens < ingest.chunk_min_tokens:
+        raise ValueError("Invalid chunk token bounds in config.yaml.")
+    if not (0.0 <= ingest.chunk_overlap_ratio < 0.5):
+        raise ValueError("chunk_overlap_ratio must be in [0.0, 0.5).")
+
+    retrieval = RetrievalSettings(
+        top_k=int(ret_raw.get("top_k", 5)),
+        min_relevance_score=float(ret_raw.get("min_relevance_score", 0.35)),
+    )
+
+    if retrieval.top_k <= 0:
+        raise ValueError("retrieval.top_k must be > 0.")
+    if not (0.0 <= retrieval.min_relevance_score <= 1.0):
+        raise ValueError("retrieval.min_relevance_score must be in [0.0, 1.0].")
+
+    return Settings(
+        llm=llm,
+        embedding=embedding,
+        vector_store=vector_store,
+        ingest=ingest,
+        retrieval=retrieval,
+    )

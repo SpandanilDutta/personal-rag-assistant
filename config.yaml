@@ -1,0 +1,33 @@
+# Personal RAG Assistant — Phase 1 Configuration
+# Non-secret tuning knobs. Secrets (API keys) belong in .env.
+
+llm:
+  provider: gemini # gemini | groq | ollama
+  gemini_model: gemini-2.5-flash
+  groq_model: llama-3.1-8b-instant
+  ollama_model: llama3.1:8b
+  ollama_base_url: http://localhost:11434
+  temperature: 0.2
+  max_tokens: 1024
+  timeout_seconds: 60
+
+embedding:
+  model_name: BAAI/bge-small-en-v1.5
+  device: cpu
+  batch_size: 32
+
+vector_store:
+  persist_dir: store/chroma
+  collection_name: personal_rag
+
+ingest:
+  docs_dir: docs
+  manifest_path: store/manifest.json
+  chunk_target_tokens: 400
+  chunk_min_tokens: 250
+  chunk_max_tokens: 500
+  chunk_overlap_ratio: 0.12
+
+retrieval:
+  top_k: 5
+  min_relevance_score: 0.35

@@ -1,0 +1,61 @@
+"""Core domain data models for the RAG pipeline.
+
+Imports only Python standard library modules so every layer can depend on
+these contracts without pulling in third-party SDKs.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+
+
+class IntentType(str, Enum):
+    """Classified intent for an incoming user query."""
+
+    DOCUMENT_GROUNDED = "document_grounded"
+    CODE_UNDERSTANDING = "code_understanding"
+    TECHNICAL_KNOWLEDGE = "technical_knowledge"
+    OUT_OF_SCOPE = "out_of_scope"
+
+
+@dataclass(frozen=True)
+class RawDocument:
+    """Normalized output produced by any document or code parser."""
+
+    source_file: str
+    doc_type: str
+    pages: list[tuple[int | None, str]]
+
+
+@dataclass(frozen=True)
+class Chunk:
+    """Self-contained text passage with citation and filtering metadata."""
+
+    chunk_id: str
+    text: str
+    source_file: str
+    page: int | None
+    section_title: str
+    doc_type: str
+    date_added: str
+    tags: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True)
+class RetrievedChunk:
+    """Search result pairing a chunk with its normalized similarity score."""
+
+    chunk: Chunk
+    score: float
+
+
+@dataclass(frozen=True)
+class AnswerResult:
+    """Final response returned by the RAG answer orchestrator."""
+
+    answer: str
+    citations: list[str]
+    found: bool
+    intent: IntentType = IntentType.DOCUMENT_GROUNDED
+    invalid_citations: list[str] = field(default_factory=list)
