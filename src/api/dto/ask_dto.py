@@ -43,4 +43,5 @@ class AskResponse(BaseModel):
     citations: list[CitationOut] = Field(default_factory=list)
     invalid_citations: list[str] = Field(default_factory=list)
     message_id: str
+    chat_title: str = ""
     extra: dict[str, Any] = Field(default_factory=dict)

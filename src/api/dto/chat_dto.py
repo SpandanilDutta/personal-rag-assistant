@@ -14,6 +14,10 @@ class ChatCreateRequest(BaseModel):
     title: str = Field(default="New Chat", max_length=255)
 
 
+class ChatRenameRequest(BaseModel):
+    title: str = Field(..., min_length=1, max_length=255)
+
+
 class ChatSummary(BaseModel):
     id: str
     title: str

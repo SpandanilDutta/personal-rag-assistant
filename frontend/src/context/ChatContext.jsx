@@ -35,6 +35,13 @@ export function ChatProvider({ children }) {
     [activeChatId, loadChat]
   );
 
+  const updateChatTitleInList = useCallback((chatId, title) => {
+    if (!title) return;
+    setChats((prev) =>
+      prev.map((c) => (c.id === chatId ? { ...c, title } : c))
+    );
+  }, []);
+
   useEffect(() => {
     refreshChats().catch((e) => setError(e.message));
   }, []);
@@ -48,8 +55,10 @@ export function ChatProvider({ children }) {
         messages,
         error,
         setError,
+        setMessages,
         loadChat,
         refreshChats,
+        updateChatTitleInList,
       }}
     >
       {children}

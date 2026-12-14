@@ -5,7 +5,12 @@ from __future__ import annotations
 from fastapi import APIRouter, Request, status
 from fastapi.responses import Response
 
-from api.dto.chat_dto import ChatCreateRequest, ChatDetailOut, ChatSummary
+from api.dto.chat_dto import (
+    ChatCreateRequest,
+    ChatDetailOut,
+    ChatRenameRequest,
+    ChatSummary,
+)
 
 router = APIRouter(prefix="/api/chats", tags=["chats"])
 
@@ -23,6 +28,13 @@ def create_chat(body: ChatCreateRequest, request: Request) -> ChatSummary:
 @router.get("/{chat_id}", response_model=ChatDetailOut)
 def get_chat(chat_id: str, request: Request) -> ChatDetailOut:
     return request.app.state.container.chat_service.get_chat_detail(chat_id)
+
+
+@router.patch("/{chat_id}", response_model=ChatSummary)
+def rename_chat(
+    chat_id: str, body: ChatRenameRequest, request: Request
+) -> ChatSummary:
+    return request.app.state.container.chat_service.rename_chat(chat_id, body.title)
 
 
 @router.delete("/{chat_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+
 from google import genai
 from google.genai import types
 
@@ -37,3 +39,19 @@ class GeminiLLMClient:
             ),
         )
         return (response.text or "").strip()
+
+    def generate_stream(self, system_prompt: str, user_prompt: str) -> Iterator[str]:
+        """Yield text chunks incrementally using Gemini streaming."""
+        stream = self._client.models.generate_content_stream(
+            model=self._model,
+            contents=user_prompt,
+            config=types.GenerateContentConfig(
+                system_instruction=system_prompt,
+                temperature=self._temperature,
+                max_output_tokens=self._max_tokens,
+            ),
+        )
+        for chunk in stream:
+            text = getattr(chunk, "text", None)
+            if text:
+                yield str(text)

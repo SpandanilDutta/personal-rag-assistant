@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import json
+from collections.abc import Iterator
+
 import httpx
 
 
@@ -39,3 +42,29 @@ class OllamaLLMClient:
         response.raise_for_status()
         data = response.json()
         return str(data.get("message", {}).get("content", "")).strip()
+
+    def generate_stream(self, system_prompt: str, user_prompt: str) -> Iterator[str]:
+        """Yield text chunks incrementally from Ollama's NDJSON /api/chat stream."""
+        payload = {
+            "model": self._model,
+            "stream": True,
+            "messages": [
+                {"role": "system", "content": system_prompt},
+                {"role": "user", "content": user_prompt},
+            ],
+            "options": {
+                "temperature": self._temperature,
+                "num_predict": self._max_tokens,
+            },
+        }
+        with httpx.stream(
+            "POST", self._endpoint, json=payload, timeout=self._timeout
+        ) as response:
+            response.raise_for_status()
+            for line in response.iter_lines():
+                if not line:
+                    continue
+                data = json.loads(line)
+                content = str(data.get("message", {}).get("content", ""))
+                if content:
+                    yield content

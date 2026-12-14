@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from collections.abc import Iterator
 from dataclasses import replace
 from typing import Any
 
@@ -179,3 +180,195 @@ def answer_question(
         cache.store(question, query_embedding, result, context_key=context_key)
 
     return result
+
+
+def _finalize_answer(
+    raw_answer: str,
+    intent: IntentType,
+    retrieved: list[Any],
+    provider_used: str,
+) -> AnswerResult:
+    validation_pool = [] if intent == IntentType.TECHNICAL_KNOWLEDGE else retrieved
+    validation = validate_citations(raw_answer, validation_pool)
+    cleaned = validation.cleaned_answer
+    if intent == IntentType.DOCUMENT_GROUNDED and cleaned.strip() == NOT_FOUND_MESSAGE:
+        return AnswerResult(
+            answer=NOT_FOUND_MESSAGE,
+            citations=[],
+            found=False,
+            intent=intent,
+            invalid_citations=validation.invalid_citations,
+            provider_used=provider_used,
+            cache_hit=False,
+        )
+
+    found = (
+        bool(validation.valid_citations)
+        if intent == IntentType.DOCUMENT_GROUNDED
+        else True
+    )
+    chunk_by_id = {r.chunk.chunk_id: r for r in retrieved}
+    citation_details = [
+        {
+            "chunk_id": cid,
+            "source_file": chunk_by_id[cid].chunk.source_file,
+            "page": chunk_by_id[cid].chunk.page,
+            "section_title": chunk_by_id[cid].chunk.section_title,
+            "text": chunk_by_id[cid].chunk.text,
+            "score": round(chunk_by_id[cid].score, 4),
+        }
+        for cid in validation.valid_citations
+        if cid in chunk_by_id
+    ]
+    return AnswerResult(
+        answer=cleaned,
+        citations=validation.valid_citations,
+        found=found,
+        intent=intent,
+        invalid_citations=validation.invalid_citations,
+        provider_used=provider_used,
+        cache_hit=False,
+        citation_details=citation_details,
+    )
+
+
+def stream_answer_question(
+    question: str,
+    retriever: Any,
+    llm_client: LLMClient,
+    settings: Settings,
+    *,
+    pasted_code: str | None = None,
+    filters: dict[str, Any] | None = None,
+    cache: SemanticCache | None = None,
+    corpus_version: str = "",
+    chat_history: list[tuple[str, str]] | None = None,
+) -> Iterator[dict[str, Any]]:
+    """Yield streaming events: {'type': 'meta'|'token'|'done', ...}."""
+    use_cache = (
+        cache is not None
+        and settings.semantic_cache.enabled
+        and not chat_history
+    )
+    query_embedding = retriever.embed_query(question)
+    context_key = (
+        build_cache_context_key(
+            pasted_code=pasted_code,
+            filters=filters,
+            corpus_version=corpus_version,
+        )
+        if use_cache
+        else ""
+    )
+
+    if use_cache and cache is not None:
+        cached = cache.lookup(
+            query_embedding,
+            threshold=settings.semantic_cache.similarity_threshold,
+            context_key=context_key,
+        )
+        if cached is not None:
+            hit_result = replace(cached, cache_hit=True)
+            yield {
+                "type": "meta",
+                "intent": hit_result.intent.value,
+                "provider_used": hit_result.provider_used,
+                "cache_hit": True,
+            }
+            yield {"type": "token", "text": hit_result.answer}
+            yield {"type": "done", "result": hit_result}
+            return
+
+    retrieved = retriever.retrieve_with_embedding(
+        query_embedding,
+        top_k=settings.retrieval.top_k,
+        filters=filters,
+        query_text=question,
+    )
+    intent = classify_intent(
+        question,
+        retrieved,
+        settings.retrieval.min_relevance_score,
+        pasted_code=pasted_code,
+        chat_history=chat_history,
+    )
+
+    if intent == IntentType.OUT_OF_SCOPE:
+        oos_result = AnswerResult(
+            answer=OUT_OF_SCOPE_MESSAGE,
+            citations=[],
+            found=False,
+            intent=IntentType.OUT_OF_SCOPE,
+        )
+        yield {
+            "type": "meta",
+            "intent": oos_result.intent.value,
+            "provider_used": "",
+            "cache_hit": False,
+        }
+        yield {"type": "token", "text": OUT_OF_SCOPE_MESSAGE}
+        yield {"type": "done", "result": oos_result}
+        return
+
+    depth = classify_answer_depth(question, intent, pasted_code=pasted_code)
+    system_prompt, user_prompt = build_prompts(
+        question,
+        intent,
+        retrieved,
+        pasted_code=pasted_code,
+        depth=depth,
+        user_profile=settings.user_profile,
+        chat_history=chat_history,
+    )
+
+    stream_with_meta = getattr(llm_client, "generate_stream_with_metadata", None)
+    stream_fn = getattr(llm_client, "generate_stream", None)
+    if callable(stream_with_meta):
+        token_iter, provider_used = stream_with_meta(
+            system_prompt,
+            user_prompt,
+            intent=intent,
+            retrieved_count=len(retrieved),
+            has_pasted_code=bool(pasted_code and pasted_code.strip()),
+        )
+    elif callable(stream_fn):
+        token_iter = iter(stream_fn(system_prompt, user_prompt))
+        provider_used = str(getattr(llm_client, "last_provider_used", "") or "")
+    else:
+        gen_meta = getattr(llm_client, "generate_with_metadata", None)
+        if callable(gen_meta):
+            full_text, provider_used = gen_meta(
+                system_prompt,
+                user_prompt,
+                intent=intent,
+                retrieved_count=len(retrieved),
+                has_pasted_code=bool(pasted_code and pasted_code.strip()),
+            )
+        else:
+            full_text = llm_client.generate(system_prompt, user_prompt)
+            provider_used = str(getattr(llm_client, "last_provider_used", "") or "")
+        token_iter = iter([full_text] if full_text else [])
+
+    yield {
+        "type": "meta",
+        "intent": intent.value,
+        "provider_used": provider_used,
+        "cache_hit": False,
+    }
+
+    chunks_out: list[str] = []
+    for tok in token_iter:
+        if tok:
+            chunks_out.append(tok)
+            yield {"type": "token", "text": tok}
+
+    result = _finalize_answer("".join(chunks_out), intent, retrieved, provider_used)
+    if (
+        use_cache
+        and cache is not None
+        and result.found
+        and result.intent != IntentType.OUT_OF_SCOPE
+    ):
+        cache.store(question, query_embedding, result, context_key=context_key)
+
+    yield {"type": "done", "result": result}

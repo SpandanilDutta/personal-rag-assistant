@@ -2,9 +2,11 @@ import React, { useState } from "react";
 import { Button } from "../../../component/ui/button/Button.jsx";
 import { TextInput } from "../../../component/ui/form/TextInput.jsx";
 import { Modal } from "../../../component/ui/modal/Modal.jsx";
+import { useTheme } from "../../../context/ThemeContext.jsx";
 import { validatePastePayload } from "../../../schemas/validators.js";
 
 export function PasteTextModal({ open, uploading, onClose, onSave }) {
+  const { isDark } = useTheme();
   const [filename, setFilename] = useState("notes.md");
   const [content, setContent] = useState("");
   const [validationError, setValidationError] = useState("");
@@ -27,7 +29,7 @@ export function PasteTextModal({ open, uploading, onClose, onSave }) {
   return (
     <Modal open={open} onClose={onClose} title="Paste Writing / Notes / Code">
       <form onSubmit={handleSubmit} className="space-y-3">
-        {validationError && <p className="text-xs text-rose-400">{validationError}</p>}
+        {validationError && <p className="text-xs text-rose-500">{validationError}</p>}
         <TextInput
           value={filename}
           onChange={(e) => setFilename(e.target.value)}
@@ -39,7 +41,11 @@ export function PasteTextModal({ open, uploading, onClose, onSave }) {
           onChange={(e) => setContent(e.target.value)}
           rows={8}
           placeholder="Paste content to index into this chat..."
-          className="w-full rounded bg-slate-950 border border-slate-700 p-3 text-xs font-mono text-slate-100"
+          className={`w-full rounded-xl border p-3 text-xs font-mono focus:outline-none focus:border-emerald-500 ${
+            isDark
+              ? "bg-[#121316] border-white/[0.1] text-[#ECECF1]"
+              : "bg-[#FAF9F6] border-[#E7E5E4] text-[#18181B]"
+          }`}
         />
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>

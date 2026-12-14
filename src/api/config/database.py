@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import create_engine, event
+from sqlalchemy import create_engine, event, inspect, text
 from sqlalchemy.engine import Engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -44,7 +44,19 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 
 def init_db(engine: Engine) -> None:
-    """Import entities so metadata is registered, then create missing tables."""
+    """Import entities so metadata is registered, create missing tables, and add new columns."""
     from api.entities import chat, chat_file, message  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
+
+    # Safe additive column migration for existing PostgreSQL/SQLite `chats` tables
+    inspector = inspect(engine)
+    if inspector.has_table("chats"):
+        existing_cols = {col["name"] for col in inspector.get_columns("chats")}
+        with engine.begin() as conn:
+            if "is_deleted" not in existing_cols:
+                conn.execute(
+                    text("ALTER TABLE chats ADD COLUMN is_deleted BOOLEAN NOT NULL DEFAULT FALSE")
+                )
+            if "deleted_at" not in existing_cols:
+                conn.execute(text("ALTER TABLE chats ADD COLUMN deleted_at TIMESTAMP"))

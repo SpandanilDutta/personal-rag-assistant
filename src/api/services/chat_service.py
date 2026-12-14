@@ -10,7 +10,7 @@ from api.dto.file_dto import ChatFileOut
 from api.entities.chat import ChatRow
 from api.entities.chat_file import ChatFileRow
 from api.entities.message import MessageRow
-from api.exceptions.handlers import NotFoundError
+from api.exceptions.handlers import BadRequestError, NotFoundError
 from api.repositories.chat_repository import ChatRepository
 from api.repositories.file_repository import FileRepository
 from api.repositories.message_repository import MessageRepository
@@ -86,6 +86,15 @@ class ChatService:
     def create_chat(self, title: str) -> ChatSummary:
         return to_chat_summary(self._chat_repo.create(title))
 
+    def rename_chat(self, chat_id: str, title: str) -> ChatSummary:
+        cleaned = title.strip()
+        if not cleaned:
+            raise BadRequestError("Chat title cannot be empty.")
+        row = self._chat_repo.rename(chat_id, cleaned)
+        if row is None:
+            raise NotFoundError("Chat not found.")
+        return to_chat_summary(row)
+
     def get_chat_detail(self, chat_id: str) -> ChatDetailOut:
         chat = self._chat_repo.get_by_id(chat_id)
         if chat is None:
@@ -110,7 +119,7 @@ class ChatService:
             for f in files:
                 self._vector_store.delete_by_source(f.filename)
 
-        self._chat_repo.delete(chat_id)
+        self._chat_repo.soft_delete(chat_id)
         if self._keyword_index is not None:
             self._keyword_index.delete_by_chat(chat_id)
         if self._cache is not None:

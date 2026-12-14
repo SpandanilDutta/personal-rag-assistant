@@ -15,31 +15,36 @@ import { useDocumentActions } from "../features/documents/hooks/useDocumentActio
 import { MainLayout } from "../layouts/MainLayout.jsx";
 
 export function ChatWorkspacePage() {
-  const { activeChatId, files, messages, error, setError } = useChatContext();
-  const { busy, createNewChat, removeChat, sendQuestion } = useChatWorkspace();
+  const { chats, activeChatId, files, messages, error, setError } = useChatContext();
+  const { busy, createNewChat, renameChat, removeChat, sendQuestion, stopStreaming } =
+    useChatWorkspace();
   const { uploading, uploadFiles, ingestText, removeFile, openFile } = useDocumentActions();
 
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [activeCitation, setActiveCitation] = useState(null);
 
+  const activeChat = chats.find((c) => c.id === activeChatId);
+
   const sidebar = (
-    <Sidebar>
+    <Sidebar collapsed={sidebarCollapsed}>
       <Topbar
         title="Personal RAG"
         action={<Button onClick={createNewChat}>+ New Chat</Button>}
       />
-      <ChatList onDeleteChat={removeChat} />
+      <ChatList onRenameChat={renameChat} onDeleteChat={removeChat} />
       <div className="flex-1 flex flex-col min-h-0 p-3">
         <div className="flex items-center justify-between mb-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-            Chat Files ({files.length})
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+            Documents ({files.length})
           </span>
           {activeChatId && (
             <button
+              type="button"
               onClick={() => setShowPasteModal(true)}
-              className="text-xs text-indigo-400 hover:text-indigo-300 cursor-pointer"
+              className="text-xs font-medium text-emerald-500 hover:text-emerald-400 cursor-pointer"
             >
-              + Paste Text/Code
+              + Paste Text / Code
             </button>
           )}
         </div>
@@ -50,14 +55,31 @@ export function ChatWorkspacePage() {
   );
 
   return (
-    <MainLayout sidebar={sidebar} error={error} onDismissError={() => setError("")}>
+    <MainLayout
+      sidebar={sidebar}
+      sidebarCollapsed={sidebarCollapsed}
+      onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
+      activeChatTitle={activeChat?.title || ""}
+      fileCount={files.length}
+      error={error}
+      onDismissError={() => setError("")}
+    >
       <MessageThread
         activeChatId={activeChatId}
         messages={messages}
         busy={busy}
         onSelectCitation={setActiveCitation}
+        onSelectStarter={(prompt) => sendQuestion(prompt, "")}
       />
-      {activeChatId && <AskForm busy={busy} onSubmit={sendQuestion} />}
+      {activeChatId && (
+        <AskForm
+          busy={busy}
+          uploading={uploading}
+          onSubmit={sendQuestion}
+          onStop={stopStreaming}
+          onUploadFiles={uploadFiles}
+        />
+      )}
       <PasteTextModal
         open={showPasteModal}
         uploading={uploading}
