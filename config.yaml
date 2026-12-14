@@ -8,7 +8,7 @@ llm:
   ollama_model: llama3.1:8b
   ollama_base_url: http://localhost:11434
   temperature: 0.2
-  max_tokens: 1024
+  max_tokens: 2500
   timeout_seconds: 60
   tiered_routing:
     enabled: false
@@ -42,9 +42,15 @@ retrieval:
 
 semantic_cache:
   enabled: true
-  similarity_threshold: 0.92
+  similarity_threshold: 0.97
   collection_name: semantic_cache
   ttl_seconds: 86400
+
+user_profile:
+  background: ""
+  currently_learning: ""
+  experience_level: ""
+  preferences: ""
 
 storage:
   backend: local # local | s3

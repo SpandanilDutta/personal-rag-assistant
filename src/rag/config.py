@@ -69,9 +69,17 @@ class RetrievalSettings:
 @dataclass(frozen=True)
 class SemanticCacheSettings:
     enabled: bool = True
-    similarity_threshold: float = 0.92
+    similarity_threshold: float = 0.97
     collection_name: str = "semantic_cache"
     ttl_seconds: int | None = 86400
+
+
+@dataclass(frozen=True)
+class UserProfileSettings:
+    background: str = ""
+    currently_learning: str = ""
+    experience_level: str = ""
+    preferences: str = ""
 
 
 @dataclass(frozen=True)
@@ -108,6 +116,7 @@ class Settings:
     semantic_cache: SemanticCacheSettings = field(default_factory=SemanticCacheSettings)
     storage: StorageSettings = field(default_factory=StorageSettings)
     api: APISettings = field(default_factory=APISettings)
+    user_profile: UserProfileSettings = field(default_factory=UserProfileSettings)
 
 
 def load_settings(
@@ -142,6 +151,9 @@ def load_settings(
     api_raw = raw.get("api", {})
     if not isinstance(api_raw, dict):
         api_raw = {}
+    profile_raw = raw.get("user_profile", {})
+    if not isinstance(profile_raw, dict):
+        profile_raw = {}
 
     provider = os.getenv("LLM_PROVIDER") or str(llm_raw.get("provider", "gemini"))
     provider = provider.strip().lower()
@@ -185,7 +197,7 @@ def load_settings(
         gemini_api_key=os.getenv("GEMINI_API_KEY", "").strip(),
         groq_api_key=os.getenv("GROQ_API_KEY", "").strip(),
         temperature=float(llm_raw.get("temperature", 0.2)),
-        max_tokens=int(llm_raw.get("max_tokens", 1024)),
+        max_tokens=int(llm_raw.get("max_tokens", 2500)),
         timeout_seconds=int(llm_raw.get("timeout_seconds", 60)),
         tiered_routing=tiered_routing,
     )
@@ -232,7 +244,7 @@ def load_settings(
 
     semantic_cache = SemanticCacheSettings(
         enabled=bool(cache_raw.get("enabled", True)),
-        similarity_threshold=float(cache_raw.get("similarity_threshold", 0.92)),
+        similarity_threshold=float(cache_raw.get("similarity_threshold", 0.97)),
         collection_name=str(cache_raw.get("collection_name", "semantic_cache")),
         ttl_seconds=ttl_seconds,
     )
@@ -268,6 +280,13 @@ def load_settings(
         cors_origins=tuple(str(o).strip() for o in cors_raw if str(o).strip()),
     )
 
+    user_profile = UserProfileSettings(
+        background=str(profile_raw.get("background", "") or "").strip(),
+        currently_learning=str(profile_raw.get("currently_learning", "") or "").strip(),
+        experience_level=str(profile_raw.get("experience_level", "") or "").strip(),
+        preferences=str(profile_raw.get("preferences", "") or "").strip(),
+    )
+
     return Settings(
         llm=llm,
         embedding=embedding,
@@ -277,4 +296,5 @@ def load_settings(
         semantic_cache=semantic_cache,
         storage=storage,
         api=api,
+        user_profile=user_profile,
     )

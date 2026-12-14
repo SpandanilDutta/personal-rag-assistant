@@ -177,7 +177,10 @@ def test_multi_chat_isolation_upload_ask_and_cascade_delete(tmp_path: Path) -> N
             json={"question": "What does Alpha use?"},
         )
         assert ask_b.status_code == 200
-        assert ask_b.json()["found"] is False
+        body_b = ask_b.json()
+        assert body_b["intent"] != "document_grounded"
+        assert body_b["citations"] == []
+        assert "alpha::c1" not in body_b["answer"]
 
         # Presigned/local URL + download works for Chat A's file
         url_res = client.get(f"/api/chats/{chat_a}/files/{uploaded_file['id']}/url")

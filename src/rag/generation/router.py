@@ -1,10 +1,10 @@
-"""Intent and scope classifier for context-aware RAG routing."""
+"""Intent, scope, and answer-depth classifier for context-aware RAG routing."""
 
 from __future__ import annotations
 
 import re
 
-from rag.models import IntentType, RetrievedChunk
+from rag.models import AnswerDepth, IntentType, RetrievedChunk
 
 _CODE_SIGNAL_RE = re.compile(
     r"(```|@\w+|\b(?:def|async\s+def|class|interface|public|private|protected|"
@@ -26,14 +26,24 @@ _OUT_OF_SCOPE_RE = re.compile(
     re.IGNORECASE,
 )
 
-_TECH_DOMAIN_RE = re.compile(
-    r"\b(python|java|spring|spring\s+boot|javascript|typescript|react|node|"
-    r"sql|postgres|postgresql|mysql|redis|docker|kubernetes|git|api|rest|graphql|"
-    r"http|microservice|transaction|transactional|locking|concurrency|thread|async|"
-    r"rag|embedding|vector|llm|prompt|chunk|chromadb|chroma|bm25|algorithm|"
-    r"data\s+structure|dependency\s+injection|orm|hibernate|jpa|kafka|linux|bash|"
-    r"testing|pytest|junit|unit\s+test|compiler|runtime|memory|cache|caching|"
-    r"authentication|authorization|oauth|jwt|encryption|regex|database|index)\b",
+_DEBUG_RE = re.compile(
+    r"\b(bug|error|exception|stack\s*trace|traceback|failing|failed|fix|broken|crash|why\s+is\s+this)\b",
+    re.IGNORECASE,
+)
+_COMPARISON_RE = re.compile(
+    r"\b(difference|differences|compare|comparison|vs\.?|versus|tabular|table|pros\s+and\s+cons|when\s+to\s+use)\b",
+    re.IGNORECASE,
+)
+_DEEP_ANALYSIS_RE = re.compile(
+    r"\b(proper\s+analysis|deep\s+dive|internally|under\s+the\s+hood|trade-?offs?|architecture|in\s+detail|thorough|line\s+by\s+line)\b",
+    re.IGNORECASE,
+)
+_IMPLEMENTATION_RE = re.compile(
+    r"\b(implement|write\s+code|example|how\s+to\s+build|refactor|snippet|create\s+a)\b",
+    re.IGNORECASE,
+)
+_QUICK_RE = re.compile(
+    r"^(?:what\s+is|define|syntax\s+for|command\s+for|briefly|tldr)\b",
     re.IGNORECASE,
 )
 
@@ -44,15 +54,16 @@ def classify_intent(
     min_relevance_score: float,
     *,
     pasted_code: str | None = None,
+    chat_history: list[tuple[str, str]] | None = None,
 ) -> IntentType:
-    """Route query without blindly rejecting on low vector similarity.
+    """Route query without rejecting valid technical questions or follow-ups.
 
     Order of precedence:
-    1. Code understanding if user pasted code, asked about code syntax/annotations,
-       or retrieved code chunks are relevant to a code-focused question.
+    1. Code understanding if user pasted code, used code syntax/annotations,
+       or asked a code question with retrieved/prior code context.
     2. Document-grounded if top retrieval score meets min_relevance_score.
-    3. Out-of-scope if clearly unrelated to docs, code, or technical topics.
-    4. Technical knowledge if within software/engineering scope.
+    3. Out-of-scope if explicitly unrelated (sports, weather, recipes, etc.).
+    4. Default to TECHNICAL_KNOWLEDGE for natural-language queries & follow-ups.
     """
     has_pasted_code = bool(pasted_code and pasted_code.strip())
     has_code_syntax = bool(_CODE_SIGNAL_RE.search(question))
@@ -61,8 +72,16 @@ def classify_intent(
         r.chunk.doc_type.startswith("code:") and r.score >= (min_relevance_score * 0.5)
         for r in retrieved
     )
+    history_has_code = bool(
+        chat_history
+        and any(_CODE_SIGNAL_RE.search(content) for _role, content in chat_history)
+    )
 
-    if has_pasted_code or has_code_syntax or (asks_about_code and (has_code_chunks or _TECH_DOMAIN_RE.search(question))):
+    if (
+        has_pasted_code
+        or has_code_syntax
+        or (asks_about_code and (has_code_chunks or history_has_code))
+    ):
         return IntentType.CODE_UNDERSTANDING
 
     best_score = max((r.score for r in retrieved), default=0.0)
@@ -72,7 +91,28 @@ def classify_intent(
     if _OUT_OF_SCOPE_RE.search(question):
         return IntentType.OUT_OF_SCOPE
 
-    if _TECH_DOMAIN_RE.search(question):
-        return IntentType.TECHNICAL_KNOWLEDGE
+    return IntentType.TECHNICAL_KNOWLEDGE
 
-    return IntentType.OUT_OF_SCOPE
+
+def classify_answer_depth(
+    question: str,
+    intent: IntentType,
+    *,
+    pasted_code: str | None = None,
+) -> AnswerDepth:
+    """Infer the appropriate answer depth and structure from the user's question."""
+    if _DEBUG_RE.search(question):
+        return AnswerDepth.DEBUGGING
+    if _COMPARISON_RE.search(question):
+        return AnswerDepth.COMPARISON
+    if _DEEP_ANALYSIS_RE.search(question):
+        return AnswerDepth.DEEP_ANALYSIS
+    if _IMPLEMENTATION_RE.search(question):
+        return AnswerDepth.IMPLEMENTATION
+    if pasted_code and pasted_code.strip():
+        return AnswerDepth.DEEP_ANALYSIS
+    if intent == IntentType.CODE_UNDERSTANDING:
+        return AnswerDepth.DEEP_ANALYSIS
+    if _QUICK_RE.search(question.strip()) and len(question.split()) <= 10:
+        return AnswerDepth.QUICK
+    return AnswerDepth.CONCEPTUAL

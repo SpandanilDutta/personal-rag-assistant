@@ -10,12 +10,14 @@ from rag.config import (
     IngestSettings,
     LLMSettings,
     RetrievalSettings,
+    SemanticCacheSettings,
     Settings,
+    UserProfileSettings,
     VectorStoreSettings,
 )
 from rag.generation.answer import OUT_OF_SCOPE_MESSAGE, answer_question
 from rag.ingest.pipeline import run_ingest
-from rag.models import Chunk, IntentType, RetrievedChunk
+from rag.models import AnswerResult, Chunk, IntentType, RetrievedChunk
 from rag.retrieval.vector import VectorRetriever
 
 
@@ -172,3 +174,80 @@ def test_out_of_scope_skips_llm(tmp_path: Path) -> None:
     assert result.found is False
     assert result.answer == OUT_OF_SCOPE_MESSAGE
     assert llm.calls == []
+
+
+def test_chat_history_and_user_profile_injected_into_prompts(tmp_path: Path) -> None:
+    base = _make_settings(tmp_path)
+    settings = Settings(
+        llm=base.llm,
+        embedding=base.embedding,
+        vector_store=base.vector_store,
+        ingest=base.ingest,
+        retrieval=base.retrieval,
+        user_profile=UserProfileSettings(
+            background="Java & Spring Boot backend engineer",
+            currently_learning="AI Engineering & RAG",
+            experience_level="mid-senior",
+            preferences="Use tables and trade-offs",
+        ),
+    )
+    retriever = VectorRetriever(FakeEmbedder(), FakeVectorStore(), top_k=3)
+    llm = FakeLLMClient("Comparison table here.")
+
+    result = answer_question(
+        "Give me that in tabular form",
+        retriever,
+        llm,
+        settings,
+        chat_history=[("user", "Compare FastAPI and Spring Boot"), ("assistant", "Both are web frameworks.")],
+    )
+
+    assert result.intent == IntentType.TECHNICAL_KNOWLEDGE
+    system_prompt, user_prompt = llm.calls[0]
+    assert "Java & Spring Boot backend engineer" in system_prompt
+    assert "Answer Depth: COMPARISON" in system_prompt
+    assert "Compare FastAPI and Spring Boot" in user_prompt
+
+
+def test_semantic_cache_bypassed_when_chat_history_non_empty(tmp_path: Path) -> None:
+    class _Cache:
+        def __init__(self) -> None:
+            self.lookup_calls = 0
+            self.store_calls = 0
+
+        def lookup(self, query_embedding: list[float], *, threshold: float, context_key: str) -> AnswerResult | None:
+            self.lookup_calls += 1
+            return AnswerResult(answer="cached", citations=[], found=True)
+
+        def store(self, question: str, query_embedding: list[float], result: AnswerResult, *, context_key: str) -> None:
+            self.store_calls += 1
+
+        def clear(self) -> None:
+            pass
+
+    base = _make_settings(tmp_path)
+    settings = Settings(
+        llm=base.llm,
+        embedding=base.embedding,
+        vector_store=base.vector_store,
+        ingest=base.ingest,
+        retrieval=base.retrieval,
+        semantic_cache=SemanticCacheSettings(enabled=True, similarity_threshold=0.97),
+    )
+    retriever = VectorRetriever(FakeEmbedder(), FakeVectorStore(), top_k=3)
+    llm = FakeLLMClient("Fresh follow-up response.")
+    cache = _Cache()
+
+    res = answer_question(
+        "Put that in tabular form",
+        retriever,
+        llm,
+        settings,
+        cache=cache,
+        chat_history=[("user", "Explain Chroma"), ("assistant", "Chroma is a vector DB.")],
+    )
+
+    assert res.cache_hit is False
+    assert res.answer == "Fresh follow-up response."
+    assert cache.lookup_calls == 0
+    assert cache.store_calls == 0

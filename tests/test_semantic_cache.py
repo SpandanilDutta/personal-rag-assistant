@@ -313,6 +313,6 @@ def test_ingest_clears_cache_and_changes_corpus_version(tmp_path: Path) -> None:
 def test_load_settings_reads_semantic_cache_config() -> None:
     s = load_settings(config_path="config.yaml", env_path=None)
     assert s.semantic_cache.enabled is True
-    assert s.semantic_cache.similarity_threshold == 0.92
+    assert s.semantic_cache.similarity_threshold == 0.97
     assert s.semantic_cache.collection_name == "semantic_cache"
     assert s.semantic_cache.ttl_seconds == 86400

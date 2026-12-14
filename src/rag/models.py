@@ -20,6 +20,17 @@ class IntentType(str, Enum):
     OUT_OF_SCOPE = "out_of_scope"
 
 
+class AnswerDepth(str, Enum):
+    """Desired response depth and structure inferred from the user's question."""
+
+    QUICK = "quick"
+    CONCEPTUAL = "conceptual"
+    COMPARISON = "comparison"
+    DEEP_ANALYSIS = "deep_analysis"
+    IMPLEMENTATION = "implementation"
+    DEBUGGING = "debugging"
+
+
 @dataclass(frozen=True)
 class RawDocument:
     """Normalized output produced by any document or code parser."""

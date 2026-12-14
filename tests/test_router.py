@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from rag.generation.router import classify_intent
-from rag.models import Chunk, IntentType, RetrievedChunk
+from rag.generation.router import classify_answer_depth, classify_intent
+from rag.models import AnswerDepth, Chunk, IntentType, RetrievedChunk
 
 
 def _chunk(doc_type: str = "markdown", score: float = 0.2) -> RetrievedChunk:
@@ -65,3 +65,42 @@ def test_routes_unrelated_question_to_out_of_scope() -> None:
         min_relevance_score=0.35,
     )
     assert intent == IntentType.OUT_OF_SCOPE
+
+
+def test_typos_and_followups_route_to_technical_knowledge_not_out_of_scope() -> None:
+    for q in ("How does fatapi handle async?", "springboot vs django", "explain in tabular form"):
+        intent = classify_intent(
+            q,
+            [_chunk("markdown", score=0.10)],
+            min_relevance_score=0.35,
+        )
+        assert intent == IntentType.TECHNICAL_KNOWLEDGE
+
+
+def test_followup_about_code_with_code_history_routes_to_code_understanding() -> None:
+    intent = classify_intent(
+        "Explain this method in tabular form",
+        [],
+        min_relevance_score=0.35,
+        chat_history=[("user", "```python\ndef f(): return 1\n```")],
+    )
+    assert intent == IntentType.CODE_UNDERSTANDING
+
+
+def test_classify_answer_depth() -> None:
+    assert (
+        classify_answer_depth("Give me a proper analysis of Chroma vs FAISS", IntentType.TECHNICAL_KNOWLEDGE)
+        == AnswerDepth.COMPARISON
+    )
+    assert (
+        classify_answer_depth("Give me a proper analysis of Chroma internals", IntentType.TECHNICAL_KNOWLEDGE)
+        == AnswerDepth.DEEP_ANALYSIS
+    )
+    assert (
+        classify_answer_depth("What is RAG?", IntentType.TECHNICAL_KNOWLEDGE)
+        == AnswerDepth.QUICK
+    )
+    assert (
+        classify_answer_depth("Why is this failing with KeyError?", IntentType.CODE_UNDERSTANDING)
+        == AnswerDepth.DEBUGGING
+    )

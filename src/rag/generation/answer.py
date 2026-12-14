@@ -9,7 +9,7 @@ from typing import Any
 
 from rag.config import Settings
 from rag.generation.prompt import build_prompts
-from rag.generation.router import classify_intent
+from rag.generation.router import classify_answer_depth, classify_intent
 from rag.generation.validator import validate_citations
 from rag.interfaces import LLMClient, SemanticCache
 from rag.models import AnswerResult, IntentType
@@ -49,9 +49,15 @@ def answer_question(
     filters: dict[str, Any] | None = None,
     cache: SemanticCache | None = None,
     corpus_version: str = "",
+    chat_history: list[tuple[str, str]] | None = None,
 ) -> AnswerResult:
     """Run the full context-aware RAG query pipeline and return a verified AnswerResult."""
-    use_cache = cache is not None and settings.semantic_cache.enabled
+    # Bypass semantic cache when chat_history is non-empty so follow-ups don't replay stale answers.
+    use_cache = (
+        cache is not None
+        and settings.semantic_cache.enabled
+        and not chat_history
+    )
     query_embedding = retriever.embed_query(question)
     context_key = (
         build_cache_context_key(
@@ -83,6 +89,7 @@ def answer_question(
         retrieved,
         settings.retrieval.min_relevance_score,
         pasted_code=pasted_code,
+        chat_history=chat_history,
     )
 
     if intent == IntentType.OUT_OF_SCOPE:
@@ -93,11 +100,15 @@ def answer_question(
             intent=IntentType.OUT_OF_SCOPE,
         )
 
+    depth = classify_answer_depth(question, intent, pasted_code=pasted_code)
     system_prompt, user_prompt = build_prompts(
         question,
         intent,
         retrieved,
         pasted_code=pasted_code,
+        depth=depth,
+        user_profile=settings.user_profile,
+        chat_history=chat_history,
     )
 
     generate_with_meta = getattr(llm_client, "generate_with_metadata", None)

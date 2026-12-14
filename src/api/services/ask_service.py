@@ -37,6 +37,9 @@ class AskService:
         if self._chat_repo.get_by_id(chat_id) is None:
             raise NotFoundError("Chat not found.")
 
+        recent_rows = self._message_repo.list_by_chat(chat_id)[-6:]
+        chat_history = [(m.role, m.content) for m in recent_rows]
+
         self._message_repo.add(
             chat_id=chat_id,
             role="user",
@@ -56,6 +59,7 @@ class AskService:
             filters={"chat_id": chat_id},
             cache=self._cache,
             corpus_version=f"chat:{chat_id}",
+            chat_history=chat_history or None,
         )
 
         citations_payload = (
