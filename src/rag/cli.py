@@ -18,14 +18,13 @@ from rag.adapters.llm_ollama import OllamaLLMClient
 from rag.adapters.store_chroma import ChromaVectorStore
 from rag.config import Settings, load_settings
 from rag.generation.answer import answer_question
+from rag.generation.llm_router import TieredLLMRouter
 from rag.ingest.pipeline import run_ingest
 from rag.interfaces import LLMClient
 from rag.retrieval.vector import VectorRetriever
 
 
-def create_llm_client(settings: Settings) -> LLMClient:
-    """Instantiate the configured LLMClient adapter."""
-    provider = settings.llm.provider
+def _build_single_provider(provider: str, settings: Settings) -> LLMClient:
     if provider == "gemini":
         return GeminiLLMClient(
             api_key=settings.llm.gemini_api_key,
@@ -50,6 +49,30 @@ def create_llm_client(settings: Settings) -> LLMClient:
             timeout_seconds=settings.llm.timeout_seconds,
         )
     raise ValueError(f"Unsupported LLM provider: {provider}")
+
+
+def create_llm_client(settings: Settings) -> LLMClient:
+    """Instantiate either a single LLMClient or the TieredLLMRouter."""
+    provider = settings.llm.provider
+    if provider == "tiered" or settings.llm.tiered_routing.enabled:
+        providers: dict[str, LLMClient] = {}
+        labels = {
+            "ollama": f"ollama:{settings.llm.ollama_model}",
+            "groq": f"groq:{settings.llm.groq_model}",
+            "gemini": f"gemini:{settings.llm.gemini_model}",
+        }
+        # Always register Ollama (availability checked at call time with graceful fallback)
+        providers["ollama"] = _build_single_provider("ollama", settings)
+        if settings.llm.groq_api_key:
+            providers["groq"] = _build_single_provider("groq", settings)
+        if settings.llm.gemini_api_key:
+            providers["gemini"] = _build_single_provider("gemini", settings)
+        return TieredLLMRouter(
+            providers=providers,
+            settings=settings.llm.tiered_routing,
+            provider_labels=labels,
+        )
+    return _build_single_provider(provider, settings)
 
 
 def _build_runtime(settings: Settings) -> tuple[SentenceTransformerEmbedder, ChromaVectorStore]:
@@ -83,7 +106,10 @@ def _cmd_ingest(settings: Settings) -> int:
 
 def _print_result(question: str, retriever: VectorRetriever, llm: LLMClient, settings: Settings, pasted_code: str | None = None) -> None:
     result = answer_question(question, retriever, llm, settings, pasted_code=pasted_code)
-    print(f"\n[Intent: {result.intent.value}]")
+    meta = f"Intent: {result.intent.value}"
+    if result.provider_used:
+        meta += f" | Provider: {result.provider_used}"
+    print(f"\n[{meta}]")
     print(result.answer)
     if result.citations:
         print(f"\nVerified citations: {', '.join(result.citations)}")

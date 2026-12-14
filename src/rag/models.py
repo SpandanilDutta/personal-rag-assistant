@@ -59,3 +59,4 @@ class AnswerResult:
     found: bool
     intent: IntentType = IntentType.DOCUMENT_GROUNDED
     invalid_citations: list[str] = field(default_factory=list)
+    provider_used: str = ""

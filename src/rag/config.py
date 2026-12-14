@@ -3,14 +3,23 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 import yaml
 from dotenv import load_dotenv
 
-VALID_LLM_PROVIDERS = ("gemini", "groq", "ollama")
+VALID_LLM_PROVIDERS = ("gemini", "groq", "ollama", "tiered")
+BASE_LLM_PROVIDERS = ("gemini", "groq", "ollama")
+
+
+@dataclass(frozen=True)
+class TieredRoutingSettings:
+    enabled: bool = False
+    short_max_chars: int = 1800
+    medium_max_chars: int = 6000
+    fallback_order: tuple[str, ...] = ("ollama", "groq", "gemini")
 
 
 @dataclass(frozen=True)
@@ -25,6 +34,7 @@ class LLMSettings:
     temperature: float
     max_tokens: int
     timeout_seconds: int
+    tiered_routing: TieredRoutingSettings = field(default_factory=TieredRoutingSettings)
 
 
 @dataclass(frozen=True)
@@ -100,6 +110,28 @@ def load_settings(
         llm_raw.get("ollama_base_url", "http://localhost:11434")
     )
 
+    tiered_raw = llm_raw.get("tiered_routing", {})
+    if not isinstance(tiered_raw, dict):
+        tiered_raw = {}
+    raw_fallback = tiered_raw.get("fallback_order", ["ollama", "groq", "gemini"])
+    fallback_order = tuple(
+        str(p).strip().lower()
+        for p in raw_fallback
+        if str(p).strip().lower() in BASE_LLM_PROVIDERS
+    ) or ("ollama", "groq", "gemini")
+
+    tiered_routing = TieredRoutingSettings(
+        enabled=bool(tiered_raw.get("enabled", False)) or provider == "tiered",
+        short_max_chars=int(tiered_raw.get("short_max_chars", 1800)),
+        medium_max_chars=int(tiered_raw.get("medium_max_chars", 6000)),
+        fallback_order=fallback_order,
+    )
+    if (
+        tiered_routing.short_max_chars <= 0
+        or tiered_routing.medium_max_chars < tiered_routing.short_max_chars
+    ):
+        raise ValueError("Invalid tiered_routing char thresholds in config.yaml.")
+
     llm = LLMSettings(
         provider=provider,
         gemini_model=str(llm_raw.get("gemini_model", "gemini-2.5-flash")),
@@ -111,6 +143,7 @@ def load_settings(
         temperature=float(llm_raw.get("temperature", 0.2)),
         max_tokens=int(llm_raw.get("max_tokens", 1024)),
         timeout_seconds=int(llm_raw.get("timeout_seconds", 60)),
+        tiered_routing=tiered_routing,
     )
 
     embedding = EmbeddingSettings(

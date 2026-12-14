@@ -58,7 +58,18 @@ def answer_question(
         pasted_code=pasted_code,
     )
 
-    raw_answer = llm_client.generate(system_prompt, user_prompt)
+    generate_with_meta = getattr(llm_client, "generate_with_metadata", None)
+    if callable(generate_with_meta):
+        raw_answer, provider_used = generate_with_meta(
+            system_prompt,
+            user_prompt,
+            intent=intent,
+            retrieved_count=len(retrieved),
+            has_pasted_code=bool(pasted_code and pasted_code.strip()),
+        )
+    else:
+        raw_answer = llm_client.generate(system_prompt, user_prompt)
+        provider_used = str(getattr(llm_client, "last_provider_used", "") or "")
 
     # For pure technical knowledge (no doc grounding), ensure no fake doc citations remain.
     validation_pool = [] if intent == IntentType.TECHNICAL_KNOWLEDGE else retrieved
@@ -72,6 +83,7 @@ def answer_question(
             found=False,
             intent=intent,
             invalid_citations=validation.invalid_citations,
+            provider_used=provider_used,
         )
 
     found = (
@@ -86,4 +98,5 @@ def answer_question(
         found=found,
         intent=intent,
         invalid_citations=validation.invalid_citations,
+        provider_used=provider_used,
     )
