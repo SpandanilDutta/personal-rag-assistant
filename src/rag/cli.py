@@ -11,6 +11,7 @@ _SRC_DIR = Path(__file__).resolve().parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
+from rag.adapters.cache_chroma import ChromaSemanticCache
 from rag.adapters.embedder_st import SentenceTransformerEmbedder
 from rag.adapters.llm_gemini import GeminiLLMClient
 from rag.adapters.llm_groq import GroqLLMClient
@@ -19,8 +20,8 @@ from rag.adapters.store_chroma import ChromaVectorStore
 from rag.config import Settings, load_settings
 from rag.generation.answer import answer_question
 from rag.generation.llm_router import TieredLLMRouter
-from rag.ingest.pipeline import run_ingest
-from rag.interfaces import LLMClient
+from rag.ingest.pipeline import get_corpus_version, run_ingest
+from rag.interfaces import LLMClient, SemanticCache
 from rag.retrieval.vector import VectorRetriever
 
 
@@ -88,9 +89,20 @@ def _build_runtime(settings: Settings) -> tuple[SentenceTransformerEmbedder, Chr
     return embedder, store
 
 
+def _build_cache(settings: Settings) -> SemanticCache | None:
+    if not settings.semantic_cache.enabled:
+        return None
+    return ChromaSemanticCache(
+        persist_dir=settings.vector_store.persist_dir,
+        collection_name=settings.semantic_cache.collection_name,
+        ttl_seconds=settings.semantic_cache.ttl_seconds,
+    )
+
+
 def _cmd_ingest(settings: Settings) -> int:
     embedder, store = _build_runtime(settings)
-    summary = run_ingest(settings, embedder, store)
+    cache = _build_cache(settings)
+    summary = run_ingest(settings, embedder, store, semantic_cache=cache)
     print(
         f"Ingest complete: processed={summary.processed_files}, "
         f"skipped={summary.skipped_files}, deleted={summary.deleted_files}, "
@@ -104,11 +116,29 @@ def _cmd_ingest(settings: Settings) -> int:
     return 0
 
 
-def _print_result(question: str, retriever: VectorRetriever, llm: LLMClient, settings: Settings, pasted_code: str | None = None) -> None:
-    result = answer_question(question, retriever, llm, settings, pasted_code=pasted_code)
+def _print_result(
+    question: str,
+    retriever: VectorRetriever,
+    llm: LLMClient,
+    settings: Settings,
+    pasted_code: str | None = None,
+    cache: SemanticCache | None = None,
+) -> None:
+    corpus_version = get_corpus_version(settings.ingest.manifest_path)
+    result = answer_question(
+        question,
+        retriever,
+        llm,
+        settings,
+        pasted_code=pasted_code,
+        cache=cache,
+        corpus_version=corpus_version,
+    )
     meta = f"Intent: {result.intent.value}"
     if result.provider_used:
         meta += f" | Provider: {result.provider_used}"
+    if result.cache_hit:
+        meta += " | Cache Hit"
     print(f"\n[{meta}]")
     print(result.answer)
     if result.citations:
@@ -120,15 +150,17 @@ def _print_result(question: str, retriever: VectorRetriever, llm: LLMClient, set
 def _cmd_ask(settings: Settings, question: str, code_file: Path | None) -> int:
     embedder, store = _build_runtime(settings)
     llm = create_llm_client(settings)
+    cache = _build_cache(settings)
     retriever = VectorRetriever(embedder, store, top_k=settings.retrieval.top_k)
     pasted_code = code_file.read_text(encoding="utf-8") if code_file else None
-    _print_result(question, retriever, llm, settings, pasted_code=pasted_code)
+    _print_result(question, retriever, llm, settings, pasted_code=pasted_code, cache=cache)
     return 0
 
 
 def _cmd_chat(settings: Settings) -> int:
     embedder, store = _build_runtime(settings)
     llm = create_llm_client(settings)
+    cache = _build_cache(settings)
     retriever = VectorRetriever(embedder, store, top_k=settings.retrieval.top_k)
 
     print("Personal RAG Assistant (Phase 1 CLI). Type 'exit' to quit, '/code' to paste a snippet.")
@@ -158,7 +190,7 @@ def _cmd_chat(settings: Settings) -> int:
             pasted_code = "\n".join(lines)
             question = input("Question about this code> ").strip() or "Explain this code."
 
-        _print_result(question, retriever, llm, settings, pasted_code=pasted_code)
+        _print_result(question, retriever, llm, settings, pasted_code=pasted_code, cache=cache)
 
 
 def main(argv: list[str] | None = None) -> int:

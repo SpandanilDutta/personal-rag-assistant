@@ -67,12 +67,21 @@ class RetrievalSettings:
 
 
 @dataclass(frozen=True)
+class SemanticCacheSettings:
+    enabled: bool = True
+    similarity_threshold: float = 0.92
+    collection_name: str = "semantic_cache"
+    ttl_seconds: int | None = 86400
+
+
+@dataclass(frozen=True)
 class Settings:
     llm: LLMSettings
     embedding: EmbeddingSettings
     vector_store: VectorStoreSettings
     ingest: IngestSettings
     retrieval: RetrievalSettings
+    semantic_cache: SemanticCacheSettings = field(default_factory=SemanticCacheSettings)
 
 
 def load_settings(
@@ -98,6 +107,9 @@ def load_settings(
     vs_raw = raw.get("vector_store", {})
     ing_raw = raw.get("ingest", {})
     ret_raw = raw.get("retrieval", {})
+    cache_raw = raw.get("semantic_cache", {})
+    if not isinstance(cache_raw, dict):
+        cache_raw = {}
 
     provider = os.getenv("LLM_PROVIDER") or str(llm_raw.get("provider", "gemini"))
     provider = provider.strip().lower()
@@ -181,10 +193,25 @@ def load_settings(
     if not (0.0 <= retrieval.min_relevance_score <= 1.0):
         raise ValueError("retrieval.min_relevance_score must be in [0.0, 1.0].")
 
+    raw_ttl = cache_raw.get("ttl_seconds", 86400)
+    ttl_seconds = int(raw_ttl) if raw_ttl is not None else None
+    if ttl_seconds is not None and ttl_seconds <= 0:
+        ttl_seconds = None
+
+    semantic_cache = SemanticCacheSettings(
+        enabled=bool(cache_raw.get("enabled", True)),
+        similarity_threshold=float(cache_raw.get("similarity_threshold", 0.92)),
+        collection_name=str(cache_raw.get("collection_name", "semantic_cache")),
+        ttl_seconds=ttl_seconds,
+    )
+    if not (0.0 < semantic_cache.similarity_threshold <= 1.0):
+        raise ValueError("semantic_cache.similarity_threshold must be in (0.0, 1.0].")
+
     return Settings(
         llm=llm,
         embedding=embedding,
         vector_store=vector_store,
         ingest=ingest,
         retrieval=retrieval,
+        semantic_cache=semantic_cache,
     )

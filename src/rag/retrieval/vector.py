@@ -21,6 +21,20 @@ class VectorRetriever:
         self._vector_store = vector_store
         self._top_k = top_k
 
+    def embed_query(self, query: str) -> list[float]:
+        """Compute the dense embedding vector for a user query."""
+        return self._embedder.embed_query(query)
+
+    def retrieve_with_embedding(
+        self,
+        query_embedding: list[float],
+        top_k: int | None = None,
+        filters: dict[str, Any] | None = None,
+    ) -> list[RetrievedChunk]:
+        """Fetch top-K chunks using a pre-computed query embedding."""
+        k = top_k if top_k is not None else self._top_k
+        return self._vector_store.query(query_embedding, top_k=k, filters=filters)
+
     def retrieve(
         self,
         query: str,
@@ -28,6 +42,7 @@ class VectorRetriever:
         filters: dict[str, Any] | None = None,
     ) -> list[RetrievedChunk]:
         """Return top-K chunks ordered by descending similarity score."""
-        k = top_k if top_k is not None else self._top_k
-        query_embedding = self._embedder.embed_query(query)
-        return self._vector_store.query(query_embedding, top_k=k, filters=filters)
+        query_embedding = self.embed_query(query)
+        return self.retrieve_with_embedding(
+            query_embedding, top_k=top_k, filters=filters
+        )

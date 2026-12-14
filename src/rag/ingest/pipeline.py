@@ -9,7 +9,7 @@ from rag.config import Settings
 from rag.ingest.chunker import chunk_document
 from rag.ingest.manifest import compute_sha256, diff_files, load_manifest, save_manifest
 from rag.ingest.parsers import SUPPORTED_EXTENSIONS, UnifiedParser
-from rag.interfaces import Embedder, Parser, VectorStore
+from rag.interfaces import Embedder, Parser, SemanticCache, VectorStore
 
 
 @dataclass(frozen=True)
@@ -34,11 +34,19 @@ def scan_supported_files(docs_dir: Path) -> list[Path]:
     )
 
 
+def get_corpus_version(manifest_path: Path) -> str:
+    """Return a deterministic version string for the current ingested corpus."""
+    if not manifest_path.exists():
+        return "empty"
+    return compute_sha256(manifest_path)
+
+
 def run_ingest(
     settings: Settings,
     embedder: Embedder,
     vector_store: VectorStore,
     parser: Parser | None = None,
+    semantic_cache: SemanticCache | None = None,
 ) -> IngestSummary:
     """Incrementally ingest documents and code from settings.ingest.docs_dir."""
     docs_dir = settings.ingest.docs_dir
@@ -92,6 +100,9 @@ def run_ingest(
             errors.append(f"{rel_source}: {exc}")
 
     save_manifest(manifest_path, manifest)
+
+    if semantic_cache is not None and (processed_count > 0 or deleted_count > 0):
+        semantic_cache.clear()
 
     return IngestSummary(
         processed_files=processed_count,

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+from dataclasses import replace
 from typing import Any
 
 from rag.config import Settings
 from rag.generation.prompt import build_prompts
 from rag.generation.router import classify_intent
 from rag.generation.validator import validate_citations
-from rag.interfaces import LLMClient
+from rag.interfaces import LLMClient, SemanticCache
 from rag.models import AnswerResult, IntentType
 from rag.retrieval.vector import VectorRetriever
 
@@ -20,6 +23,22 @@ OUT_OF_SCOPE_MESSAGE = (
 )
 
 
+def build_cache_context_key(
+    *,
+    pasted_code: str | None = None,
+    filters: dict[str, Any] | None = None,
+    corpus_version: str = "",
+) -> str:
+    """Build a deterministic SHA-256 key isolating pasted code, filters, and corpus state."""
+    payload = {
+        "pasted_code": (pasted_code or "").strip(),
+        "filters": filters or {},
+        "corpus_version": corpus_version,
+    }
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def answer_question(
     question: str,
     retriever: VectorRetriever,
@@ -28,10 +47,33 @@ def answer_question(
     *,
     pasted_code: str | None = None,
     filters: dict[str, Any] | None = None,
+    cache: SemanticCache | None = None,
+    corpus_version: str = "",
 ) -> AnswerResult:
     """Run the full context-aware RAG query pipeline and return a verified AnswerResult."""
-    retrieved = retriever.retrieve(
-        question,
+    use_cache = cache is not None and settings.semantic_cache.enabled
+    query_embedding = retriever.embed_query(question)
+    context_key = (
+        build_cache_context_key(
+            pasted_code=pasted_code,
+            filters=filters,
+            corpus_version=corpus_version,
+        )
+        if use_cache
+        else ""
+    )
+
+    if use_cache and cache is not None:
+        cached = cache.lookup(
+            query_embedding,
+            threshold=settings.semantic_cache.similarity_threshold,
+            context_key=context_key,
+        )
+        if cached is not None:
+            return replace(cached, cache_hit=True)
+
+    retrieved = retriever.retrieve_with_embedding(
+        query_embedding,
         top_k=settings.retrieval.top_k,
         filters=filters,
     )
@@ -92,11 +134,22 @@ def answer_question(
         else True
     )
 
-    return AnswerResult(
+    result = AnswerResult(
         answer=cleaned,
         citations=validation.valid_citations,
         found=found,
         intent=intent,
         invalid_citations=validation.invalid_citations,
         provider_used=provider_used,
+        cache_hit=False,
     )
+
+    if (
+        use_cache
+        and cache is not None
+        and result.found
+        and result.intent != IntentType.OUT_OF_SCOPE
+    ):
+        cache.store(question, query_embedding, result, context_key=context_key)
+
+    return result

@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol
 
-from rag.models import Chunk, RawDocument, RetrievedChunk
+from rag.models import AnswerResult, Chunk, RawDocument, RetrievedChunk
 
 
 class Parser(Protocol):
@@ -44,3 +44,26 @@ class LLMClient(Protocol):
     """Stateless text-generation interface for any LLM provider."""
 
     def generate(self, system_prompt: str, user_prompt: str) -> str: ...
+
+
+class SemanticCache(Protocol):
+    """Semantic response cache keyed by query embedding and context isolation key."""
+
+    def lookup(
+        self,
+        query_embedding: list[float],
+        *,
+        threshold: float,
+        context_key: str,
+    ) -> AnswerResult | None: ...
+
+    def store(
+        self,
+        question: str,
+        query_embedding: list[float],
+        result: AnswerResult,
+        *,
+        context_key: str,
+    ) -> None: ...
+
+    def clear(self) -> None: ...

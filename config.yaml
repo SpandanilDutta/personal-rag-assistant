@@ -39,3 +39,9 @@ ingest:
 retrieval:
   top_k: 5
   min_relevance_score: 0.35
+
+semantic_cache:
+  enabled: true
+  similarity_threshold: 0.92
+  collection_name: semantic_cache
+  ttl_seconds: 86400
