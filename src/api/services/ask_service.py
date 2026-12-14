@@ -8,7 +8,8 @@ from api.repositories.chat_repository import ChatRepository
 from api.repositories.message_repository import MessageRepository
 from rag.config import Settings
 from rag.generation.answer import answer_question
-from rag.interfaces import Embedder, LLMClient, SemanticCache, VectorStore
+from rag.interfaces import Embedder, KeywordIndex, LLMClient, Reranker, SemanticCache, VectorStore
+from rag.retrieval.hybrid import HybridRetriever
 from rag.retrieval.vector import VectorRetriever
 
 
@@ -24,6 +25,8 @@ class AskService:
         vector_store: VectorStore,
         llm_client: LLMClient,
         cache: SemanticCache | None = None,
+        keyword_index: KeywordIndex | None = None,
+        reranker: Reranker | None = None,
     ) -> None:
         self._settings = settings
         self._chat_repo = chat_repo
@@ -32,6 +35,8 @@ class AskService:
         self._vector_store = vector_store
         self._llm_client = llm_client
         self._cache = cache
+        self._keyword_index = keyword_index
+        self._reranker = reranker
 
     def ask(self, chat_id: str, body: AskRequest) -> AskResponse:
         if self._chat_repo.get_by_id(chat_id) is None:
@@ -47,8 +52,20 @@ class AskService:
             pasted_code=body.pasted_code,
         )
 
-        retriever = VectorRetriever(
+        vector_retriever = VectorRetriever(
             self._embedder, self._vector_store, top_k=self._settings.retrieval.top_k
+        )
+        retriever: VectorRetriever | HybridRetriever = (
+            HybridRetriever(
+                vector_retriever,
+                self._keyword_index,
+                top_k=self._settings.retrieval.top_k,
+                candidate_top_k=self._settings.retrieval.candidate_top_k,
+                rrf_k=self._settings.retrieval.rrf_k,
+                reranker=self._reranker,
+            )
+            if self._keyword_index is not None and self._settings.retrieval.hybrid_enabled
+            else vector_retriever
         )
         result = answer_question(
             body.question,

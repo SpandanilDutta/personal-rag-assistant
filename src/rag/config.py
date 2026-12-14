@@ -64,6 +64,12 @@ class IngestSettings:
 class RetrievalSettings:
     top_k: int
     min_relevance_score: float
+    hybrid_enabled: bool = True
+    reranker_enabled: bool = True
+    candidate_top_k: int = 20
+    rrf_k: int = 60
+    bm25_path: Path = Path("store/bm25.pkl")
+    reranker_model: str = "BAAI/bge-reranker-base"
 
 
 @dataclass(frozen=True)
@@ -230,6 +236,12 @@ def load_settings(
     retrieval = RetrievalSettings(
         top_k=int(ret_raw.get("top_k", 5)),
         min_relevance_score=float(ret_raw.get("min_relevance_score", 0.35)),
+        hybrid_enabled=bool(ret_raw.get("hybrid_enabled", True)),
+        reranker_enabled=bool(ret_raw.get("reranker_enabled", True)),
+        candidate_top_k=int(ret_raw.get("candidate_top_k", 20)),
+        rrf_k=int(ret_raw.get("rrf_k", 60)),
+        bm25_path=Path(ret_raw.get("bm25_path", "store/bm25.pkl")),
+        reranker_model=str(ret_raw.get("reranker_model", "BAAI/bge-reranker-base")),
     )
 
     if retrieval.top_k <= 0:

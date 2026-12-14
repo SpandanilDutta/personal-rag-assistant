@@ -11,17 +11,21 @@ _SRC_DIR = Path(__file__).resolve().parent.parent
 if str(_SRC_DIR) not in sys.path:
     sys.path.insert(0, str(_SRC_DIR))
 
+from rag.adapters.bm25_index import BM25KeywordIndex
 from rag.adapters.cache_chroma import ChromaSemanticCache
 from rag.adapters.embedder_st import SentenceTransformerEmbedder
 from rag.adapters.llm_gemini import GeminiLLMClient
 from rag.adapters.llm_groq import GroqLLMClient
 from rag.adapters.llm_ollama import OllamaLLMClient
+from rag.adapters.reranker_st import CrossEncoderReranker
+from rag.adapters.storage_s3 import LocalFileStorage, S3FileStorage
 from rag.adapters.store_chroma import ChromaVectorStore
 from rag.config import Settings, load_settings
 from rag.generation.answer import answer_question
 from rag.generation.llm_router import TieredLLMRouter
 from rag.ingest.pipeline import get_corpus_version, run_ingest
-from rag.interfaces import LLMClient, SemanticCache
+from rag.interfaces import KeywordIndex, LLMClient, Reranker, SemanticCache
+from rag.retrieval.hybrid import HybridRetriever
 from rag.retrieval.vector import VectorRetriever
 
 
@@ -99,10 +103,50 @@ def _build_cache(settings: Settings) -> SemanticCache | None:
     )
 
 
+def _build_keyword_index(settings: Settings) -> KeywordIndex | None:
+    if not settings.retrieval.hybrid_enabled:
+        return None
+    return BM25KeywordIndex(persist_path=settings.retrieval.bm25_path)
+
+
+def _build_retriever(
+    settings: Settings,
+    embedder: SentenceTransformerEmbedder,
+    store: ChromaVectorStore,
+    keyword_index: KeywordIndex | None,
+) -> VectorRetriever | HybridRetriever:
+    vector_retriever = VectorRetriever(embedder, store, top_k=settings.retrieval.top_k)
+    if keyword_index is None:
+        return vector_retriever
+    reranker: Reranker | None = (
+        CrossEncoderReranker(
+            model_name=settings.retrieval.reranker_model,
+            device=settings.embedding.device,
+        )
+        if settings.retrieval.reranker_enabled
+        else None
+    )
+    return HybridRetriever(
+        vector_retriever,
+        keyword_index,
+        top_k=settings.retrieval.top_k,
+        candidate_top_k=settings.retrieval.candidate_top_k,
+        rrf_k=settings.retrieval.rrf_k,
+        reranker=reranker,
+    )
+
+
 def _cmd_ingest(settings: Settings) -> int:
     embedder, store = _build_runtime(settings)
     cache = _build_cache(settings)
-    summary = run_ingest(settings, embedder, store, semantic_cache=cache)
+    keyword_index = _build_keyword_index(settings)
+    summary = run_ingest(
+        settings,
+        embedder,
+        store,
+        semantic_cache=cache,
+        keyword_index=keyword_index,
+    )
     print(
         f"Ingest complete: processed={summary.processed_files}, "
         f"skipped={summary.skipped_files}, deleted={summary.deleted_files}, "
@@ -118,7 +162,7 @@ def _cmd_ingest(settings: Settings) -> int:
 
 def _print_result(
     question: str,
-    retriever: VectorRetriever,
+    retriever: VectorRetriever | HybridRetriever,
     llm: LLMClient,
     settings: Settings,
     pasted_code: str | None = None,
@@ -151,7 +195,8 @@ def _cmd_ask(settings: Settings, question: str, code_file: Path | None) -> int:
     embedder, store = _build_runtime(settings)
     llm = create_llm_client(settings)
     cache = _build_cache(settings)
-    retriever = VectorRetriever(embedder, store, top_k=settings.retrieval.top_k)
+    keyword_index = _build_keyword_index(settings)
+    retriever = _build_retriever(settings, embedder, store, keyword_index)
     pasted_code = code_file.read_text(encoding="utf-8") if code_file else None
     _print_result(question, retriever, llm, settings, pasted_code=pasted_code, cache=cache)
     return 0
@@ -161,7 +206,8 @@ def _cmd_chat(settings: Settings) -> int:
     embedder, store = _build_runtime(settings)
     llm = create_llm_client(settings)
     cache = _build_cache(settings)
-    retriever = VectorRetriever(embedder, store, top_k=settings.retrieval.top_k)
+    keyword_index = _build_keyword_index(settings)
+    retriever = _build_retriever(settings, embedder, store, keyword_index)
 
     print("Personal RAG Assistant (Phase 1 CLI). Type 'exit' to quit, '/code' to paste a snippet.")
     while True:

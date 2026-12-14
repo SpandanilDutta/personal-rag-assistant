@@ -16,7 +16,7 @@ from api.utils.zip_utils import UnsafeZipError, extract_safe_zip_bytes
 from rag.config import Settings
 from rag.ingest.chunker import chunk_document
 from rag.ingest.parsers import SUPPORTED_EXTENSIONS, UnifiedParser
-from rag.interfaces import Embedder, FileStorage, SemanticCache, VectorStore
+from rag.interfaces import Embedder, FileStorage, KeywordIndex, SemanticCache, VectorStore
 
 
 class FileService:
@@ -31,6 +31,7 @@ class FileService:
         embedder: Embedder,
         vector_store: VectorStore,
         cache: SemanticCache | None = None,
+        keyword_index: KeywordIndex | None = None,
     ) -> None:
         self._settings = settings
         self._chat_repo = chat_repo
@@ -39,6 +40,7 @@ class FileService:
         self._embedder = embedder
         self._vector_store = vector_store
         self._cache = cache
+        self._keyword_index = keyword_index
 
     def _require_chat(self, chat_id: str) -> None:
         if self._chat_repo.get_by_id(chat_id) is None:
@@ -81,6 +83,8 @@ class FileService:
         if chunks:
             embeddings = self._embedder.embed_texts([c.text for c in chunks])
             self._vector_store.upsert(chunks, embeddings)
+            if self._keyword_index is not None:
+                self._keyword_index.upsert(chunks)
 
         if self._cache is not None:
             self._cache.clear()
@@ -169,6 +173,8 @@ class FileService:
             self._vector_store.delete_by_source(row.filename, chat_id=chat_id)  # type: ignore[call-arg]
         except TypeError:
             self._vector_store.delete_by_source(row.filename)
+        if self._keyword_index is not None:
+            self._keyword_index.delete_by_source(row.filename, chat_id=chat_id)
         if self._cache is not None:
             self._cache.clear()
 

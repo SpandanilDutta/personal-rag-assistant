@@ -85,3 +85,33 @@ class FileStorage(Protocol):
     def delete(self, key: str) -> None: ...
 
     def presign_get_url(self, key: str, expires_in: int = 900) -> str: ...
+
+
+class KeywordIndex(Protocol):
+    """Keyword/BM25 index supporting upsert, chat-scoped deletion, and query."""
+
+    def upsert(self, chunks: list[Chunk]) -> None: ...
+
+    def delete_by_source(
+        self, source_file: str, chat_id: str | None = None
+    ) -> None: ...
+
+    def delete_by_chat(self, chat_id: str) -> None: ...
+
+    def query(
+        self,
+        text: str,
+        top_k: int,
+        filters: dict[str, Any] | None = None,
+    ) -> list[RetrievedChunk]: ...
+
+
+class Reranker(Protocol):
+    """Re-scores retrieved candidates against the query and returns top_n."""
+
+    def rerank(
+        self,
+        query: str,
+        candidates: list[RetrievedChunk],
+        top_n: int,
+    ) -> list[RetrievedChunk]: ...

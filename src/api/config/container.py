@@ -14,7 +14,15 @@ from api.services.ask_service import AskService
 from api.services.chat_service import ChatService
 from api.services.file_service import FileService
 from rag.config import Settings
-from rag.interfaces import Embedder, FileStorage, LLMClient, SemanticCache, VectorStore
+from rag.interfaces import (
+    Embedder,
+    FileStorage,
+    KeywordIndex,
+    LLMClient,
+    Reranker,
+    SemanticCache,
+    VectorStore,
+)
 
 
 def _build_storage(settings: Settings) -> FileStorage:
@@ -54,6 +62,8 @@ def build_container(
     storage: FileStorage | None = None,
     cache: SemanticCache | None = None,
     llm_client: LLMClient | None = None,
+    keyword_index: KeywordIndex | None = None,
+    reranker: Reranker | None = None,
 ) -> AppContainer:
     """Construct AppContainer once during FastAPI lifespan startup."""
     active_engine = engine or create_db_engine(settings.api.database_url)
@@ -98,6 +108,21 @@ def build_container(
 
         llm_client = create_llm_client(settings)
 
+    active_keyword_index = keyword_index
+    if active_keyword_index is None and settings.retrieval.hybrid_enabled:
+        from rag.adapters.bm25_index import BM25KeywordIndex
+
+        active_keyword_index = BM25KeywordIndex(persist_path=settings.retrieval.bm25_path)
+
+    active_reranker = reranker
+    if active_reranker is None and settings.retrieval.reranker_enabled:
+        from rag.adapters.reranker_st import CrossEncoderReranker
+
+        active_reranker = CrossEncoderReranker(
+            model_name=settings.retrieval.reranker_model,
+            device=settings.embedding.device,
+        )
+
     return AppContainer(
         settings=settings,
         chat_service=ChatService(
@@ -107,6 +132,7 @@ def build_container(
             storage=active_storage,
             vector_store=vector_store,
             cache=active_cache,
+            keyword_index=active_keyword_index,
         ),
         file_service=FileService(
             settings=settings,
@@ -116,6 +142,7 @@ def build_container(
             embedder=embedder,
             vector_store=vector_store,
             cache=active_cache,
+            keyword_index=active_keyword_index,
         ),
         ask_service=AskService(
             settings=settings,
@@ -125,5 +152,7 @@ def build_container(
             vector_store=vector_store,
             llm_client=llm_client,
             cache=active_cache,
+            keyword_index=active_keyword_index,
+            reranker=active_reranker,
         ),
     )

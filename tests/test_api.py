@@ -113,7 +113,12 @@ def _build_test_client(tmp_path: Path) -> tuple[TestClient, _FakeVectorStore, Lo
             chunk_max_tokens=400,
             chunk_overlap_ratio=0.1,
         ),
-        retrieval=RetrievalSettings(top_k=3, min_relevance_score=0.5),
+        retrieval=RetrievalSettings(
+            top_k=3,
+            min_relevance_score=0.5,
+            hybrid_enabled=False,
+            reranker_enabled=False,
+        ),
         semantic_cache=SemanticCacheSettings(enabled=False),
         storage=StorageSettings(backend="local", local_dir=tmp_path / "uploads"),
         api=APISettings(database_url="sqlite:///:memory:"),

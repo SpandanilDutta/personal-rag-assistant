@@ -13,7 +13,6 @@ from rag.generation.router import classify_answer_depth, classify_intent
 from rag.generation.validator import validate_citations
 from rag.interfaces import LLMClient, SemanticCache
 from rag.models import AnswerResult, IntentType
-from rag.retrieval.vector import VectorRetriever
 
 NOT_FOUND_MESSAGE = "I could not find this in your documents."
 OUT_OF_SCOPE_MESSAGE = (
@@ -41,7 +40,7 @@ def build_cache_context_key(
 
 def answer_question(
     question: str,
-    retriever: VectorRetriever,
+    retriever: Any,
     llm_client: LLMClient,
     settings: Settings,
     *,
@@ -82,6 +81,7 @@ def answer_question(
         query_embedding,
         top_k=settings.retrieval.top_k,
         filters=filters,
+        query_text=question,
     )
 
     intent = classify_intent(

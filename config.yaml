@@ -39,6 +39,12 @@ ingest:
 retrieval:
   top_k: 5
   min_relevance_score: 0.35
+  hybrid_enabled: true
+  reranker_enabled: true
+  candidate_top_k: 20
+  rrf_k: 60
+  bm25_path: store/bm25.pkl
+  reranker_model: BAAI/bge-reranker-base
 
 semantic_cache:
   enabled: true

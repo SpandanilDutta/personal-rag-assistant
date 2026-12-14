@@ -9,7 +9,7 @@ from rag.config import Settings
 from rag.ingest.chunker import chunk_document
 from rag.ingest.manifest import compute_sha256, diff_files, load_manifest, save_manifest
 from rag.ingest.parsers import SUPPORTED_EXTENSIONS, UnifiedParser
-from rag.interfaces import Embedder, Parser, SemanticCache, VectorStore
+from rag.interfaces import Embedder, KeywordIndex, Parser, SemanticCache, VectorStore
 
 
 @dataclass(frozen=True)
@@ -47,6 +47,7 @@ def run_ingest(
     vector_store: VectorStore,
     parser: Parser | None = None,
     semantic_cache: SemanticCache | None = None,
+    keyword_index: KeywordIndex | None = None,
 ) -> IngestSummary:
     """Incrementally ingest documents and code from settings.ingest.docs_dir."""
     docs_dir = settings.ingest.docs_dir
@@ -61,6 +62,8 @@ def run_ingest(
     deleted_count = 0
     for source_file in diff.deleted_sources:
         vector_store.delete_by_source(source_file)
+        if keyword_index is not None:
+            keyword_index.delete_by_source(source_file)
         manifest.pop(source_file, None)
         deleted_count += 1
 
@@ -83,11 +86,15 @@ def run_ingest(
             # Remove stale chunks for modified files before upserting new ones
             if rel_source in manifest:
                 vector_store.delete_by_source(rel_source)
+                if keyword_index is not None:
+                    keyword_index.delete_by_source(rel_source)
 
             if chunks:
                 texts = [c.text for c in chunks]
                 embeddings = embedder.embed_texts(texts)
                 vector_store.upsert(chunks, embeddings)
+                if keyword_index is not None:
+                    keyword_index.upsert(chunks)
                 total_chunks += len(chunks)
 
             manifest[rel_source] = {

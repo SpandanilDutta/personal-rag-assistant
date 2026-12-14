@@ -14,7 +14,7 @@ from api.exceptions.handlers import NotFoundError
 from api.repositories.chat_repository import ChatRepository
 from api.repositories.file_repository import FileRepository
 from api.repositories.message_repository import MessageRepository
-from rag.interfaces import FileStorage, SemanticCache, VectorStore
+from rag.interfaces import FileStorage, KeywordIndex, SemanticCache, VectorStore
 
 
 def to_chat_summary(row: ChatRow) -> ChatSummary:
@@ -70,6 +70,7 @@ class ChatService:
         storage: FileStorage,
         vector_store: VectorStore,
         cache: SemanticCache | None = None,
+        keyword_index: KeywordIndex | None = None,
     ) -> None:
         self._chat_repo = chat_repo
         self._file_repo = file_repo
@@ -77,6 +78,7 @@ class ChatService:
         self._storage = storage
         self._vector_store = vector_store
         self._cache = cache
+        self._keyword_index = keyword_index
 
     def list_chats(self) -> list[ChatSummary]:
         return [to_chat_summary(r) for r in self._chat_repo.list_all()]
@@ -109,5 +111,7 @@ class ChatService:
                 self._vector_store.delete_by_source(f.filename)
 
         self._chat_repo.delete(chat_id)
+        if self._keyword_index is not None:
+            self._keyword_index.delete_by_chat(chat_id)
         if self._cache is not None:
             self._cache.clear()

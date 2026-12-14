@@ -30,8 +30,11 @@ class VectorRetriever:
         query_embedding: list[float],
         top_k: int | None = None,
         filters: dict[str, Any] | None = None,
+        *,
+        query_text: str = "",  # accepted for signature parity with HybridRetriever
     ) -> list[RetrievedChunk]:
         """Fetch top-K chunks using a pre-computed query embedding."""
+        _ = query_text
         k = top_k if top_k is not None else self._top_k
         return self._vector_store.query(query_embedding, top_k=k, filters=filters)
 
