@@ -11,9 +11,9 @@ from typing import Any
 
 import pytest
 
+from api.utils.zip_utils import UnsafeZipError, extract_safe_zip_bytes
 from rag.adapters.storage_s3 import LocalFileStorage, S3FileStorage, build_object_key
 from rag.ingest.parsers import UnifiedParser
-from rag.ingest.zip_utils import UnsafeZipError, extract_safe_zip_bytes
 
 
 class _FakeS3Body:

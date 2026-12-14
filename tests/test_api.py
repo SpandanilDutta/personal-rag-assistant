@@ -9,9 +9,8 @@ from typing import Any
 
 from fastapi.testclient import TestClient
 
-from api.db import create_db_engine, create_session_factory, init_db
+from api.config.database import create_db_engine, init_db
 from api.main import create_app
-from api.repository import ChatRepository
 from rag.adapters.storage_s3 import LocalFileStorage
 from rag.config import (
     APISettings,
@@ -122,13 +121,12 @@ def _build_test_client(tmp_path: Path) -> tuple[TestClient, _FakeVectorStore, Lo
 
     engine = create_db_engine("sqlite:///:memory:")
     init_db(engine)
-    repo = ChatRepository(create_session_factory(engine))
     store = _FakeVectorStore()
     storage = LocalFileStorage(base_dir=tmp_path / "uploads", prefix="rag")
 
     app = create_app(
         settings=settings,
-        repo=repo,
+        engine=engine,
         embedder=_FakeEmbedder(),
         vector_store=store,
         storage=storage,

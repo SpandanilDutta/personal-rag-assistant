@@ -1,0 +1,85 @@
+"""RAG question-answering service scoped by chat_id and persisted in messages."""
+
+from __future__ import annotations
+
+from api.dto.ask_dto import AskRequest, AskResponse, CitationOut
+from api.exceptions.handlers import NotFoundError
+from api.repositories.chat_repository import ChatRepository
+from api.repositories.message_repository import MessageRepository
+from rag.config import Settings
+from rag.generation.answer import answer_question
+from rag.interfaces import Embedder, LLMClient, SemanticCache, VectorStore
+from rag.retrieval.vector import VectorRetriever
+
+
+class AskService:
+    """Orchestrates chat_id-scoped RAG retrieval, LLM generation, and message persistence."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        chat_repo: ChatRepository,
+        message_repo: MessageRepository,
+        embedder: Embedder,
+        vector_store: VectorStore,
+        llm_client: LLMClient,
+        cache: SemanticCache | None = None,
+    ) -> None:
+        self._settings = settings
+        self._chat_repo = chat_repo
+        self._message_repo = message_repo
+        self._embedder = embedder
+        self._vector_store = vector_store
+        self._llm_client = llm_client
+        self._cache = cache
+
+    def ask(self, chat_id: str, body: AskRequest) -> AskResponse:
+        if self._chat_repo.get_by_id(chat_id) is None:
+            raise NotFoundError("Chat not found.")
+
+        self._message_repo.add(
+            chat_id=chat_id,
+            role="user",
+            content=body.question,
+            pasted_code=body.pasted_code,
+        )
+
+        retriever = VectorRetriever(
+            self._embedder, self._vector_store, top_k=self._settings.retrieval.top_k
+        )
+        result = answer_question(
+            body.question,
+            retriever,
+            self._llm_client,
+            self._settings,
+            pasted_code=body.pasted_code,
+            filters={"chat_id": chat_id},
+            cache=self._cache,
+            corpus_version=f"chat:{chat_id}",
+        )
+
+        citations_payload = (
+            result.citation_details
+            if result.citation_details
+            else [{"chunk_id": cid} for cid in result.citations]
+        )
+
+        msg_row = self._message_repo.add(
+            chat_id=chat_id,
+            role="assistant",
+            content=result.answer,
+            citations=citations_payload,
+            intent=result.intent.value,
+            provider_used=result.provider_used,
+        )
+
+        return AskResponse(
+            answer=result.answer,
+            found=result.found,
+            intent=result.intent.value,
+            provider_used=result.provider_used,
+            cache_hit=result.cache_hit,
+            citations=[CitationOut(**c) for c in citations_payload],
+            invalid_citations=result.invalid_citations,
+            message_id=msg_row.id,
+        )
