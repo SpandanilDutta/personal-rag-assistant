@@ -31,8 +31,10 @@ CODE_EXTENSIONS: dict[str, str] = {
     ".html": "code:html",
 }
 
+IMAGE_EXTENSIONS: frozenset[str] = frozenset({".png", ".jpg", ".jpeg", ".webp"})
+
 SUPPORTED_EXTENSIONS: frozenset[str] = frozenset(
-    {".pdf", ".md", ".markdown", ".txt", *CODE_EXTENSIONS.keys()}
+    {".pdf", ".md", ".markdown", ".txt", *CODE_EXTENSIONS.keys(), *IMAGE_EXTENSIONS}
 )
 
 _PAGE_NUM_RE = re.compile(
@@ -121,6 +123,8 @@ class UnifiedParser:
 
         if ext == ".pdf":
             return self._parse_pdf(path, source_file)
+        if ext in IMAGE_EXTENSIONS:
+            return self._parse_image(path, source_file)
 
         text = path.read_text(encoding="utf-8", errors="replace")
         if ext in (".md", ".markdown"):
@@ -149,3 +153,14 @@ class UnifiedParser:
                 pages.append((idx, joined))
 
         return RawDocument(source_file=source_file, doc_type="pdf", pages=pages)
+
+    def _parse_image(self, path: Path, source_file: str) -> RawDocument:
+        # Lazy import so non-OCR tests work without rapidocr-onnxruntime loaded.
+        from rapidocr_onnxruntime import RapidOCR  # type: ignore[import-untyped]
+
+        engine = RapidOCR()
+        result, _ = engine(str(path))
+        lines = [item[1].strip() for item in (result or []) if len(item) >= 2 and str(item[1]).strip()]
+        text = "\n".join(lines).strip()
+        pages = [(None, text)] if text else []
+        return RawDocument(source_file=source_file, doc_type="image", pages=pages)

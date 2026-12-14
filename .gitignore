@@ -9,3 +9,5 @@ SYSTEM_ARCHITECTURE.md
 FOLDER_STRUCTURE.md
 REQUIREMENTS.md
 UNDERSTANDING.md
+frontend/node_modules/
+frontend/dist/

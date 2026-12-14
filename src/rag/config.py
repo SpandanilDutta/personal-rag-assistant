@@ -75,6 +75,30 @@ class SemanticCacheSettings:
 
 
 @dataclass(frozen=True)
+class StorageSettings:
+    backend: str = "local"  # local | s3
+    local_dir: Path = Path("store/uploads")
+    presign_expiry_seconds: int = 900
+    max_upload_mb: int = 25
+    max_zip_files: int = 100
+    s3_bucket: str = ""
+    s3_prefix: str = "rag-assistant"
+    s3_region: str = "us-east-1"
+    s3_endpoint_url: str = ""
+    aws_access_key_id: str = ""
+    aws_secret_access_key: str = ""
+
+
+@dataclass(frozen=True)
+class APISettings:
+    database_url: str = "sqlite:///store/rag_assistant.db"
+    cors_origins: tuple[str, ...] = (
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    )
+
+
+@dataclass(frozen=True)
 class Settings:
     llm: LLMSettings
     embedding: EmbeddingSettings
@@ -82,6 +106,8 @@ class Settings:
     ingest: IngestSettings
     retrieval: RetrievalSettings
     semantic_cache: SemanticCacheSettings = field(default_factory=SemanticCacheSettings)
+    storage: StorageSettings = field(default_factory=StorageSettings)
+    api: APISettings = field(default_factory=APISettings)
 
 
 def load_settings(
@@ -110,6 +136,12 @@ def load_settings(
     cache_raw = raw.get("semantic_cache", {})
     if not isinstance(cache_raw, dict):
         cache_raw = {}
+    storage_raw = raw.get("storage", {})
+    if not isinstance(storage_raw, dict):
+        storage_raw = {}
+    api_raw = raw.get("api", {})
+    if not isinstance(api_raw, dict):
+        api_raw = {}
 
     provider = os.getenv("LLM_PROVIDER") or str(llm_raw.get("provider", "gemini"))
     provider = provider.strip().lower()
@@ -207,6 +239,35 @@ def load_settings(
     if not (0.0 < semantic_cache.similarity_threshold <= 1.0):
         raise ValueError("semantic_cache.similarity_threshold must be in (0.0, 1.0].")
 
+    storage_backend = (
+        os.getenv("STORAGE_BACKEND") or str(storage_raw.get("backend", "local"))
+    ).strip().lower()
+    if storage_backend not in ("local", "s3"):
+        raise ValueError("storage.backend must be 'local' or 's3'.")
+
+    storage = StorageSettings(
+        backend=storage_backend,
+        local_dir=Path(storage_raw.get("local_dir", "store/uploads")),
+        presign_expiry_seconds=int(storage_raw.get("presign_expiry_seconds", 900)),
+        max_upload_mb=int(storage_raw.get("max_upload_mb", 25)),
+        max_zip_files=int(storage_raw.get("max_zip_files", 100)),
+        s3_bucket=os.getenv("S3_BUCKET", "").strip(),
+        s3_prefix=os.getenv("S3_PREFIX", "rag-assistant").strip().strip("/"),
+        s3_region=os.getenv("AWS_REGION", "us-east-1").strip(),
+        s3_endpoint_url=os.getenv("S3_ENDPOINT_URL", "").strip(),
+        aws_access_key_id=os.getenv("AWS_ACCESS_KEY_ID", "").strip(),
+        aws_secret_access_key=os.getenv("AWS_SECRET_ACCESS_KEY", "").strip(),
+    )
+
+    cors_raw = api_raw.get(
+        "cors_origins", ["http://localhost:5173", "http://127.0.0.1:5173"]
+    )
+    api = APISettings(
+        database_url=os.getenv("DATABASE_URL", "").strip()
+        or "sqlite:///store/rag_assistant.db",
+        cors_origins=tuple(str(o).strip() for o in cors_raw if str(o).strip()),
+    )
+
     return Settings(
         llm=llm,
         embedding=embedding,
@@ -214,4 +275,6 @@ def load_settings(
         ingest=ingest,
         retrieval=retrieval,
         semantic_cache=semantic_cache,
+        storage=storage,
+        api=api,
     )

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import Enum
+from typing import Any
 
 
 class IntentType(str, Enum):
@@ -40,6 +41,7 @@ class Chunk:
     doc_type: str
     date_added: str
     tags: tuple[str, ...] = ()
+    chat_id: str | None = None
 
 
 @dataclass(frozen=True)
@@ -61,3 +63,4 @@ class AnswerResult:
     invalid_citations: list[str] = field(default_factory=list)
     provider_used: str = ""
     cache_hit: bool = False
+    citation_details: list[dict[str, Any]] = field(default_factory=list)

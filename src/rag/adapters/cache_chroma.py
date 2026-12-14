@@ -77,6 +77,7 @@ class ChromaSemanticCache:
             invalid_citations=list(payload.get("invalid_citations", [])),
             provider_used=str(payload.get("provider_used", "")),
             cache_hit=True,
+            citation_details=list(payload.get("citation_details", [])),
         )
 
     def store(
@@ -94,6 +95,7 @@ class ChromaSemanticCache:
             "intent": result.intent.value,
             "invalid_citations": result.invalid_citations,
             "provider_used": result.provider_used,
+            "citation_details": result.citation_details,
         }
         entry_id = str(uuid.uuid4())
         self._collection.upsert(

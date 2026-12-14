@@ -570,6 +570,7 @@ def chunk_document(
     date_added: str | None = None,
     tags: tuple[str, ...] = (),
     token_counter: Callable[[str], int] | None = None,
+    chat_id: str | None = None,
 ) -> list[Chunk]:
     """Split a RawDocument into structure-aware, token-bounded, context-enriched Chunks."""
     added = date_added or datetime.now(timezone.utc).date().isoformat()
@@ -650,6 +651,7 @@ def chunk_document(
                         doc_type=doc.doc_type,
                         date_added=added,
                         tags=tags,
+                        chat_id=chat_id,
                     )
                 )
 

@@ -26,8 +26,9 @@ class ChromaVectorStore:
             return
         ids = [c.chunk_id for c in chunks]
         documents = [c.text for c in chunks]
-        metadatas = [
-            {
+        metadatas = []
+        for c in chunks:
+            meta: dict[str, Any] = {
                 "source_file": c.source_file,
                 "page": c.page if c.page is not None else -1,
                 "section_title": c.section_title,
@@ -35,8 +36,9 @@ class ChromaVectorStore:
                 "date_added": c.date_added,
                 "tags": ",".join(c.tags),
             }
-            for c in chunks
-        ]
+            if c.chat_id is not None:
+                meta["chat_id"] = c.chat_id
+            metadatas.append(meta)
         self._collection.upsert(
             ids=ids,
             documents=documents,
@@ -44,8 +46,16 @@ class ChromaVectorStore:
             metadatas=metadatas,
         )
 
-    def delete_by_source(self, source_file: str) -> None:
-        self._collection.delete(where={"source_file": source_file})
+    def delete_by_source(self, source_file: str, chat_id: str | None = None) -> None:
+        if chat_id is not None:
+            self._collection.delete(
+                where={"$and": [{"source_file": source_file}, {"chat_id": chat_id}]}
+            )
+        else:
+            self._collection.delete(where={"source_file": source_file})
+
+    def delete_by_chat(self, chat_id: str) -> None:
+        self._collection.delete(where={"chat_id": chat_id})
 
     def query(
         self,
@@ -87,6 +97,7 @@ class ChromaVectorStore:
                 doc_type=str(meta.get("doc_type", "")),
                 date_added=str(meta.get("date_added", "")),
                 tags=tags,
+                chat_id=str(meta["chat_id"]) if meta.get("chat_id") is not None else None,
             )
             similarity = max(0.0, min(1.0, 1.0 - float(dist)))
             results.append(RetrievedChunk(chunk=chunk, score=similarity))

@@ -134,6 +134,20 @@ def answer_question(
         else True
     )
 
+    chunk_by_id = {r.chunk.chunk_id: r for r in retrieved}
+    citation_details = [
+        {
+            "chunk_id": cid,
+            "source_file": chunk_by_id[cid].chunk.source_file,
+            "page": chunk_by_id[cid].chunk.page,
+            "section_title": chunk_by_id[cid].chunk.section_title,
+            "text": chunk_by_id[cid].chunk.text,
+            "score": round(chunk_by_id[cid].score, 4),
+        }
+        for cid in validation.valid_citations
+        if cid in chunk_by_id
+    ]
+
     result = AnswerResult(
         answer=cleaned,
         citations=validation.valid_citations,
@@ -142,6 +156,7 @@ def answer_question(
         invalid_citations=validation.invalid_citations,
         provider_used=provider_used,
         cache_hit=False,
+        citation_details=citation_details,
     )
 
     if (

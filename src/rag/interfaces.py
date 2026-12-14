@@ -67,3 +67,21 @@ class SemanticCache(Protocol):
     ) -> None: ...
 
     def clear(self) -> None: ...
+
+
+class FileStorage(Protocol):
+    """Object storage interface for uploaded chat files (S3/MinIO/R2 or local disk)."""
+
+    def put_bytes(
+        self,
+        chat_id: str,
+        filename: str,
+        data: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> str: ...
+
+    def get_bytes(self, key: str) -> bytes: ...
+
+    def delete(self, key: str) -> None: ...
+
+    def presign_get_url(self, key: str, expires_in: int = 900) -> str: ...

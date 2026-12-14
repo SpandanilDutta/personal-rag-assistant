@@ -45,3 +45,15 @@ semantic_cache:
   similarity_threshold: 0.92
   collection_name: semantic_cache
   ttl_seconds: 86400
+
+storage:
+  backend: local # local | s3
+  local_dir: store/uploads
+  presign_expiry_seconds: 900
+  max_upload_mb: 25
+  max_zip_files: 100
+
+api:
+  cors_origins:
+    - http://localhost:5173
+    - http://127.0.0.1:5173
