@@ -48,3 +48,20 @@ def test_preserves_markdown_links_and_array_subscripts() -> None:
     assert result.invalid_citations == []
     assert "[docs](https://example.com)" in result.cleaned_answer
     assert "items[0]" in result.cleaned_answer
+
+
+def test_preserves_indentation_inside_fenced_code_blocks() -> None:
+    retrieved = [_retrieved("code::c1")]
+    raw = (
+        "Here is the method [code::c1]:\n\n"
+        "```python\n"
+        "class Service:\n"
+        "    def run(self):\n"
+        "        return True\n"
+        "```"
+    )
+
+    result = validate_citations(raw, retrieved)
+
+    assert "    def run(self):" in result.cleaned_answer
+    assert "        return True" in result.cleaned_answer

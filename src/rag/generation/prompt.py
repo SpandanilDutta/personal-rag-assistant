@@ -114,9 +114,9 @@ def build_prompts(
     else:
         mode_instruction = (
             "Mode: TECHNICAL_KNOWLEDGE.\n"
-            "No sufficiently relevant passage was found in the user's documents.\n"
-            "State clearly that this comes from **General technical knowledge** (not from uploaded documents), "
-            "and do NOT include any [chunk_id] document citations.\n"
+            "No matching passage was found in the user's documents, and the UI already displays a 'General Knowledge' badge.\n"
+            "Do NOT open with a 'No documents found' disclaimer or generic filler—start directly with a sharp, helpful answer.\n"
+            "Never include any [chunk_id] document citations or imply facts came from uploaded documents.\n"
             "If the user's request is genuinely unrelated to their documents, code, or software/engineering topics, "
             "politely decline and state your supported scope."
         )

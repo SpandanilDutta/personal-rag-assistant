@@ -58,8 +58,8 @@ def validate_citations(
         return ""
 
     cleaned = _CITATION_BRACKET_RE.sub(_replace, answer_text)
-    # Clean up extra spaces left behind when an invalid citation is stripped
-    cleaned = re.sub(r"[ \t]{2,}", " ", cleaned)
+    # Clean up extra spaces left behind after non-whitespace when an invalid citation is stripped
+    cleaned = re.sub(r"(?<=\S)[ \t]{2,}", " ", cleaned)
     cleaned = re.sub(r" +([.,;:!?])", r"\1", cleaned).strip()
 
     return ValidationResult(

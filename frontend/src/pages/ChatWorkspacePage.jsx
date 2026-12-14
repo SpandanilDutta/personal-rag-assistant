@@ -54,6 +54,7 @@ export function ChatWorkspacePage() {
       <MessageThread
         activeChatId={activeChatId}
         messages={messages}
+        busy={busy}
         onSelectCitation={setActiveCitation}
       />
       {activeChatId && <AskForm busy={busy} onSubmit={sendQuestion} />}
