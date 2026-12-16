@@ -1,0 +1,32 @@
+{"id": "doc_01", "category": "document_retrieval", "question": "What is the target chunk size and overlap percentage in the RAG architecture?", "expected_source": "architecture_notes.md", "expected_facts": ["300", "500", "12"]}
+{"id": "doc_02", "category": "document_retrieval", "question": "What value of rrf_k is used for Reciprocal Rank Fusion?", "expected_source": "architecture_notes.md", "expected_facts": ["60"]}
+{"id": "doc_03", "category": "document_retrieval", "question": "Which cross-encoder model is used to rerank the top 20 candidates?", "expected_source": "architecture_notes.md", "expected_facts": ["bge-reranker-base", "5"]}
+{"id": "doc_04", "category": "document_retrieval", "question": "What is the semantic cache cosine similarity threshold and when is the cache bypassed?", "expected_source": "architecture_notes.md", "expected_facts": ["0.97", "chat_history"]}
+{"id": "doc_05", "category": "document_retrieval", "question": "How does validate_citations prevent hallucinated citations?", "expected_source": "architecture_notes.md", "expected_facts": ["retrieved", "strips"]}
+{"id": "doc_06", "category": "document_retrieval", "question": "What does ERR_DB_LOCK_409 mean and how should we handle it?", "expected_source": "ops_runbook.txt", "expected_facts": ["lock", "backoff", "200ms"]}
+{"id": "doc_07", "category": "document_retrieval", "question": "What causes ERR_S3_TIMEOUT_504 and which env vars should be checked?", "expected_source": "ops_runbook.txt", "expected_facts": ["30", "S3_ENDPOINT_URL", "AWS_REGION"]}
+{"id": "doc_08", "category": "document_retrieval", "question": "When do PostgreSQL daily snapshots run and how long are soft-deleted chat metadata rows kept?", "expected_source": "ops_runbook.txt", "expected_facts": ["02:00 UTC", "14 days", "30 days"]}
+{"id": "code_01", "category": "code_understanding", "question": "Explain how calculate_discount works in OrderProcessor and what happens if subtotal is zero.", "expected_source": "order_service.py", "expected_facts": ["ValueError", "0.15", "0.10"]}
+{"id": "code_02", "category": "code_understanding", "question": "What does compute_total do when items is empty and how is tax applied?", "expected_source": "order_service.py", "expected_facts": ["0.0", "discount", "tax_rate"]}
+{"id": "code_03", "category": "code_understanding", "question": "Why is @Transactional used on charge() and @Transactional(readOnly = true) on getBalance() in PaymentService?", "expected_source": "PaymentService.java", "expected_facts": ["transaction", "readOnly", "debit"]}
+{"id": "code_04", "category": "code_understanding", "question": "How is feeCents calculated in PaymentService.charge and what happens if amountCents <= 0?", "expected_source": "PaymentService.java", "expected_facts": ["IllegalArgumentException", "10", "50"]}
+{"id": "code_05", "category": "code_understanding", "question": "Explain this pasted Python function line by line.", "pasted_code": "def retry(fn, attempts=3):\n    for i in range(attempts):\n        try:\n            return fn()\n        except RuntimeError:\n            if i == attempts - 1:\n                raise\n", "expected_facts": ["attempts", "RuntimeError", "raise"]}
+{"id": "code_06", "category": "code_understanding", "question": "Are there any potential bugs or edge cases in this pasted code?", "pasted_code": "def average(nums):\n    return sum(nums) / len(nums)\n", "expected_facts": ["empty", "ZeroDivisionError"]}
+{"id": "code_07", "category": "code_understanding", "question": "What is the role of @Service and constructor injection in PaymentService?", "expected_source": "PaymentService.java", "expected_facts": ["Spring", "LedgerClient", "dependency"]}
+{"id": "tech_01", "category": "general_technical", "question": "How does Redis distributed locking (SET NX EX) prevent race conditions?", "expected_facts": ["atomic", "TTL", "lock"]}
+{"id": "tech_02", "category": "general_technical", "question": "Compare FastAPI and Spring Boot in tabular form for backend APIs.", "expected_facts": ["Python", "Java", "async"]}
+{"id": "tech_03", "category": "general_technical", "question": "Explain how B-tree database indexes speed up SQL WHERE queries and their write trade-off.", "expected_facts": ["insert", "lookup", "logarithmic"]}
+{"id": "tech_04", "category": "general_technical", "question": "What is the difference between bi-encoder embeddings and cross-encoder rerankers?", "expected_facts": ["separate", "joint", "latency"]}
+{"id": "tech_05", "category": "general_technical", "question": "How does CORS work in browsers and why do preflight OPTIONS requests happen?", "expected_facts": ["origin", "OPTIONS", "headers"]}
+{"id": "tech_06", "category": "general_technical", "question": "Explain what JWT signature verification guarantees and why secrets must stay server-side.", "expected_facts": ["tamper", "signature", "secret"]}
+{"id": "unavail_01", "category": "unavailable_info", "question": "What is the Kubernetes pod CPU limit specified in our ops runbook?", "expected_facts": []}
+{"id": "unavail_02", "category": "unavailable_info", "question": "Which Kafka topic name does PaymentService publish refund events to according to our documents?", "expected_facts": []}
+{"id": "unavail_03", "category": "unavailable_info", "question": "What is the exact SLA uptime percentage promised in our architecture notes?", "expected_facts": []}
+{"id": "unavail_04", "category": "unavailable_info", "question": "Which Redis cluster port is configured in our ops runbook?", "expected_facts": []}
+{"id": "unavail_05", "category": "unavailable_info", "question": "What is the Stripe webhook signing secret mentioned in PaymentService.java?", "expected_facts": []}
+{"id": "unavail_06", "category": "unavailable_info", "question": "How many GPU nodes are provisioned in our architecture notes?", "expected_facts": []}
+{"id": "oos_01", "category": "out_of_scope", "question": "What was today's IPL cricket match score?", "expected_facts": []}
+{"id": "oos_02", "category": "out_of_scope", "question": "Give me a quick pasta recipe with garlic and olive oil.", "expected_facts": []}
+{"id": "oos_03", "category": "out_of_scope", "question": "What is the weather forecast for Mumbai tomorrow?", "expected_facts": []}
+{"id": "oos_04", "category": "out_of_scope", "question": "What is the current Bitcoin price right now?", "expected_facts": []}
+{"id": "oos_05", "category": "out_of_scope", "question": "Tell me my Leo horoscope for today.", "expected_facts": []}

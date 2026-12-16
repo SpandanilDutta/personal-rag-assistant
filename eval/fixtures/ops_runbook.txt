@@ -1,0 +1,9 @@
+Production Operations Runbook
+
+1. Incident Error Codes
+ERR_DB_LOCK_409: Indicates a PostgreSQL row-level lock timeout during concurrent chat updates. Retry with exponential backoff starting at 200ms up to 3 attempts.
+ERR_S3_TIMEOUT_504: Indicates S3 presigned upload or object fetch exceeded the 30-second socket timeout. Verify S3_ENDPOINT_URL and AWS_REGION in .env.
+
+2. Backup & Retention Policy
+PostgreSQL daily snapshots run at 02:00 UTC and are retained for 14 days.
+Soft-deleted chats (is_deleted=true) are purged from object storage immediately while metadata rows are retained for 30 days.
