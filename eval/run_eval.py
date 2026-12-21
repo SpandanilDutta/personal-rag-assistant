@@ -488,7 +488,7 @@ def main(argv: list[str] | None = None) -> int:
 
         llm_client = create_llm_client(base_settings)
 
-    with tempfile.TemporaryDirectory(prefix="rag_eval_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="rag_eval_", ignore_cleanup_errors=True) as tmp:
         tmp_path = Path(tmp)
         if args.compare_hybrid:
             vec_settings, vec_ret = _build_isolated_eval_runtime(

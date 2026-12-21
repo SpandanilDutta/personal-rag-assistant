@@ -77,14 +77,21 @@ def classify_intent(
         and any(_CODE_SIGNAL_RE.search(content) for _role, content in chat_history)
     )
 
+    best_score = max((r.score for r in retrieved), default=0.0)
+    top_is_code = bool(
+        retrieved
+        and retrieved[0].chunk.doc_type.startswith("code:")
+        and retrieved[0].score >= min_relevance_score
+    )
+
     if (
         has_pasted_code
         or has_code_syntax
+        or top_is_code
         or (asks_about_code and (has_code_chunks or history_has_code))
     ):
         return IntentType.CODE_UNDERSTANDING
 
-    best_score = max((r.score for r in retrieved), default=0.0)
     if retrieved and best_score >= min_relevance_score:
         return IntentType.DOCUMENT_GROUNDED
 

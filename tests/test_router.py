@@ -87,6 +87,15 @@ def test_followup_about_code_with_code_history_routes_to_code_understanding() ->
     assert intent == IntentType.CODE_UNDERSTANDING
 
 
+def test_strong_code_chunk_match_routes_to_code_understanding() -> None:
+    intent = classify_intent(
+        "How is feeCents calculated in PaymentService.charge?",
+        [_chunk("code:java", score=0.78)],
+        min_relevance_score=0.35,
+    )
+    assert intent == IntentType.CODE_UNDERSTANDING
+
+
 def test_classify_answer_depth() -> None:
     assert (
         classify_answer_depth("Give me a proper analysis of Chroma vs FAISS", IntentType.TECHNICAL_KNOWLEDGE)

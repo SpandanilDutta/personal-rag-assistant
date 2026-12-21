@@ -44,7 +44,7 @@ retrieval:
   candidate_top_k: 20
   rrf_k: 60
   bm25_path: store/bm25.pkl
-  reranker_model: BAAI/bge-reranker-base
+  reranker_model: cross-encoder/ms-marco-MiniLM-L-6-v2
 
 semantic_cache:
   enabled: true
