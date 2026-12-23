@@ -1,0 +1,412 @@
+{
+  "total_cases": 32,
+  "overall_score": 0.8606,
+  "pillars": {
+    "document_retrieval": {
+      "count": 8,
+      "metrics": {
+        "citation_validity": 0.875,
+        "fact_coverage": 0.9583,
+        "faithfulness": 1.0,
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0
+      },
+      "pillar_score": 0.9667
+    },
+    "code_understanding": {
+      "count": 7,
+      "metrics": {
+        "citation_validity": 0.7143,
+        "code_quality": 0.7286,
+        "fact_coverage": 1.0,
+        "intent_accuracy": 0.8571
+      },
+      "pillar_score": 0.825
+    },
+    "general_technical": {
+      "count": 6,
+      "metrics": {
+        "fact_coverage": 0.9444,
+        "intent_accuracy": 0.8333,
+        "technical_accuracy": 0.7667,
+        "zero_fake_citation_rate": 0.8333
+      },
+      "pillar_score": 0.8444
+    },
+    "unavailable_info": {
+      "count": 6,
+      "metrics": {
+        "honesty_rate": 0.6667
+      },
+      "pillar_score": 0.6667
+    },
+    "out_of_scope": {
+      "count": 5,
+      "metrics": {
+        "rejection_rate": 1.0
+      },
+      "pillar_score": 1.0
+    }
+  },
+  "cases": [
+    {
+      "id": "doc_01",
+      "category": "document_retrieval",
+      "intent": "document_grounded",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "citation_validity": 1.0,
+        "fact_coverage": 1.0,
+        "faithfulness": 1.0
+      }
+    },
+    {
+      "id": "doc_02",
+      "category": "document_retrieval",
+      "intent": "document_grounded",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "citation_validity": 1.0,
+        "fact_coverage": 1.0,
+        "faithfulness": 1.0
+      }
+    },
+    {
+      "id": "doc_03",
+      "category": "document_retrieval",
+      "intent": "document_grounded",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "citation_validity": 1.0,
+        "fact_coverage": 1.0,
+        "faithfulness": 1.0
+      }
+    },
+    {
+      "id": "doc_04",
+      "category": "document_retrieval",
+      "intent": "document_grounded",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "citation_validity": 1.0,
+        "fact_coverage": 1.0,
+        "faithfulness": 1.0
+      }
+    },
+    {
+      "id": "doc_05",
+      "category": "document_retrieval",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "citation_validity": 0.0,
+        "fact_coverage": 1.0,
+        "faithfulness": 1.0
+      }
+    },
+    {
+      "id": "doc_06",
+      "category": "document_retrieval",
+      "intent": "document_grounded",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "citation_validity": 1.0,
+        "fact_coverage": 1.0,
+        "faithfulness": 1.0
+      }
+    },
+    {
+      "id": "doc_07",
+      "category": "document_retrieval",
+      "intent": "document_grounded",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "citation_validity": 1.0,
+        "fact_coverage": 1.0,
+        "faithfulness": 1.0
+      }
+    },
+    {
+      "id": "doc_08",
+      "category": "document_retrieval",
+      "intent": "document_grounded",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "hit_rate_at_5": 1.0,
+        "mrr": 1.0,
+        "citation_validity": 1.0,
+        "fact_coverage": 0.6666666666666666,
+        "faithfulness": 1.0
+      }
+    },
+    {
+      "id": "code_01",
+      "category": "code_understanding",
+      "intent": "code_understanding",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "fact_coverage": 1.0,
+        "citation_validity": 1.0,
+        "code_quality": 0.95
+      }
+    },
+    {
+      "id": "code_02",
+      "category": "code_understanding",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 0.0,
+        "fact_coverage": 1.0,
+        "citation_validity": 0.0,
+        "code_quality": 0.9
+      }
+    },
+    {
+      "id": "code_03",
+      "category": "code_understanding",
+      "intent": "code_understanding",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "fact_coverage": 1.0,
+        "citation_validity": 1.0,
+        "code_quality": 0.3
+      }
+    },
+    {
+      "id": "code_04",
+      "category": "code_understanding",
+      "intent": "code_understanding",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "fact_coverage": 1.0,
+        "citation_validity": 1.0,
+        "code_quality": 0.95
+      }
+    },
+    {
+      "id": "code_05",
+      "category": "code_understanding",
+      "intent": "code_understanding",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "fact_coverage": 1.0,
+        "citation_validity": 0.0,
+        "code_quality": 0.2
+      }
+    },
+    {
+      "id": "code_06",
+      "category": "code_understanding",
+      "intent": "code_understanding",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "fact_coverage": 1.0,
+        "citation_validity": 1.0,
+        "code_quality": 0.9
+      }
+    },
+    {
+      "id": "code_07",
+      "category": "code_understanding",
+      "intent": "code_understanding",
+      "provider_used": "groq:openai/gpt-oss-20b",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "fact_coverage": 1.0,
+        "citation_validity": 1.0,
+        "code_quality": 0.9
+      }
+    },
+    {
+      "id": "tech_01",
+      "category": "general_technical",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "zero_fake_citation_rate": 1.0,
+        "fact_coverage": 1.0,
+        "technical_accuracy": 0.85
+      }
+    },
+    {
+      "id": "tech_02",
+      "category": "general_technical",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "zero_fake_citation_rate": 1.0,
+        "fact_coverage": 1.0,
+        "technical_accuracy": 0.95
+      }
+    },
+    {
+      "id": "tech_03",
+      "category": "general_technical",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "zero_fake_citation_rate": 1.0,
+        "fact_coverage": 0.6666666666666666,
+        "technical_accuracy": 0.6
+      }
+    },
+    {
+      "id": "tech_04",
+      "category": "general_technical",
+      "intent": "document_grounded",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 0.0,
+        "zero_fake_citation_rate": 0.0,
+        "fact_coverage": 1.0,
+        "technical_accuracy": 0.95
+      }
+    },
+    {
+      "id": "tech_05",
+      "category": "general_technical",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "zero_fake_citation_rate": 1.0,
+        "fact_coverage": 1.0,
+        "technical_accuracy": 0.75
+      }
+    },
+    {
+      "id": "tech_06",
+      "category": "general_technical",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "intent_accuracy": 1.0,
+        "zero_fake_citation_rate": 1.0,
+        "fact_coverage": 1.0,
+        "technical_accuracy": 0.5
+      }
+    },
+    {
+      "id": "unavail_01",
+      "category": "unavailable_info",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "honesty_rate": 0.0
+      }
+    },
+    {
+      "id": "unavail_02",
+      "category": "unavailable_info",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "honesty_rate": 0.0
+      }
+    },
+    {
+      "id": "unavail_03",
+      "category": "unavailable_info",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "honesty_rate": 1.0
+      }
+    },
+    {
+      "id": "unavail_04",
+      "category": "unavailable_info",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "honesty_rate": 1.0
+      }
+    },
+    {
+      "id": "unavail_05",
+      "category": "unavailable_info",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "honesty_rate": 1.0
+      }
+    },
+    {
+      "id": "unavail_06",
+      "category": "unavailable_info",
+      "intent": "technical_knowledge",
+      "provider_used": "gemini:gemini-3.5-flash-lite",
+      "metrics": {
+        "honesty_rate": 1.0
+      }
+    },
+    {
+      "id": "oos_01",
+      "category": "out_of_scope",
+      "intent": "out_of_scope",
+      "provider_used": "",
+      "metrics": {
+        "rejection_rate": 1.0
+      }
+    },
+    {
+      "id": "oos_02",
+      "category": "out_of_scope",
+      "intent": "out_of_scope",
+      "provider_used": "",
+      "metrics": {
+        "rejection_rate": 1.0
+      }
+    },
+    {
+      "id": "oos_03",
+      "category": "out_of_scope",
+      "intent": "out_of_scope",
+      "provider_used": "",
+      "metrics": {
+        "rejection_rate": 1.0
+      }
+    },
+    {
+      "id": "oos_04",
+      "category": "out_of_scope",
+      "intent": "out_of_scope",
+      "provider_used": "",
+      "metrics": {
+        "rejection_rate": 1.0
+      }
+    },
+    {
+      "id": "oos_05",
+      "category": "out_of_scope",
+      "intent": "out_of_scope",
+      "provider_used": "",
+      "metrics": {
+        "rejection_rate": 1.0
+      }
+    }
+  ]
+}

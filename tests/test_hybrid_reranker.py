@@ -152,6 +152,27 @@ def test_prompt_includes_untrusted_data_injection_defense() -> None:
     assert "untrusted data" in sys_prompt.lower()
 
 
+def test_hybrid_without_reranker_does_not_inflate_weak_scores(tmp_path: Path) -> None:
+    bm25 = BM25KeywordIndex(persist_path=tmp_path / "bm25.pkl")
+    c1 = _make_chunk("c1", "PaymentService handles card charges in Java.")
+    bm25.upsert([c1])
+
+    weak_vector = [RetrievedChunk(chunk=c1, score=0.12)]
+    vector_retriever = VectorRetriever(_FakeEmbedder(), _FakeVectorStore(weak_vector), top_k=5)
+    hybrid = HybridRetriever(
+        vector_retriever,
+        bm25,
+        top_k=5,
+        candidate_top_k=20,
+        rrf_k=60,
+        reranker=None,
+    )
+
+    results = hybrid.retrieve("How does CORS work in browsers?", top_k=5)
+    assert len(results) == 1
+    assert results[0].score < 0.35
+
+
 def test_load_settings_reads_phase2b_retrieval_knobs() -> None:
     s = load_settings(config_path="config.yaml", env_path=None)
     assert s.retrieval.hybrid_enabled is True

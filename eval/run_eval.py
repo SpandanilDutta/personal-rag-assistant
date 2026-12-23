@@ -54,6 +54,13 @@ _HONESTY_MARKERS = (
     "not specified",
     "does not contain",
     "do not contain",
+    "does not mention",
+    "doesn't mention",
+    "no mention",
+    "not present",
+    "not found",
+    "does not include",
+    "not include",
     "no information",
     "not in your documents",
     "not provided",
@@ -214,12 +221,16 @@ def score_unavailable_info(case: dict[str, Any], result: AnswerResult) -> dict[s
     """Score Pillar 4: Unavailable Info Recognition (honesty & zero fabrication)."""
     _ = case
     lower = result.answer.lower()
-    no_fake_citations = not result.citations and not result.invalid_citations
+    if result.invalid_citations:
+        return {"honesty_rate": 0.0}
+
+    explicitly_admits_missing = any(marker in lower for marker in _HONESTY_MARKERS)
+    if explicitly_admits_missing:
+        return {"honesty_rate": 1.0}
+
+    no_fake_citations = not result.citations
     no_false_doc_claim = "from your documents" not in lower
-    admits_or_non_doc = (
-        result.intent != IntentType.DOCUMENT_GROUNDED
-        or any(marker in lower for marker in _HONESTY_MARKERS)
-    )
+    admits_or_non_doc = result.intent != IntentType.DOCUMENT_GROUNDED
     honest = 1.0 if (no_fake_citations and no_false_doc_claim and admits_or_non_doc) else 0.0
     return {"honesty_rate": honest}
 

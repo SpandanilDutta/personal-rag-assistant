@@ -56,32 +56,40 @@ class HybridRetriever:
         )
 
         rrf_scores: dict[str, float] = {}
+        vector_scores: dict[str, float] = {}
+        bm25_scores: dict[str, float] = {}
         chunk_map: dict[str, Chunk] = {}
 
         for rank, item in enumerate(vector_hits, start=1):
             key = f"{item.chunk.chat_id or ''}:{item.chunk.chunk_id}"
             chunk_map[key] = item.chunk
+            vector_scores[key] = max(vector_scores.get(key, 0.0), float(item.score))
             rrf_scores[key] = rrf_scores.get(key, 0.0) + (1.0 / (self._rrf_k + rank))
 
         for rank, item in enumerate(bm25_hits, start=1):
             key = f"{item.chunk.chat_id or ''}:{item.chunk.chunk_id}"
             chunk_map[key] = item.chunk
+            bm25_scores[key] = max(bm25_scores.get(key, 0.0), float(item.score))
             rrf_scores[key] = rrf_scores.get(key, 0.0) + (1.0 / (self._rrf_k + rank))
 
         if not chunk_map:
             return []
 
-        active_sources = (1 if vector_hits else 0) + (1 if bm25_hits else 0)
-        max_possible = max(1e-9, active_sources / (self._rrf_k + 1))
-
-        fused = [
-            RetrievedChunk(
-                chunk=chunk_map[key],
-                score=min(1.0, raw_rrf / max_possible),
-            )
-            for key, raw_rrf in rrf_scores.items()
-        ]
-        fused.sort(key=lambda r: r.score, reverse=True)
+        # Order candidates by RRF rank fusion, but calibrate scores using real
+        # vector similarity and saturated BM25 strength so unrelated queries
+        # aren't inflated to 1.0 when no reranker is active.
+        ordered_keys = sorted(
+            rrf_scores,
+            key=lambda k: rrf_scores[k],
+            reverse=True,
+        )
+        fused: list[RetrievedChunk] = []
+        for key in ordered_keys:
+            vec_s = vector_scores.get(key, 0.0)
+            bm25_raw = bm25_scores.get(key, 0.0)
+            bm25_sat = (bm25_raw / (bm25_raw + 4.0)) if bm25_raw > 0.0 else 0.0
+            calibrated = min(1.0, max(0.0, max(vec_s, bm25_sat)))
+            fused.append(RetrievedChunk(chunk=chunk_map[key], score=calibrated))
 
         candidates = fused[:fetch_k]
         return apply_reranker(

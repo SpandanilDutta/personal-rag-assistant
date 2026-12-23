@@ -23,7 +23,9 @@ _DEPTH_GUIDANCE: dict[AnswerDepth, str] = {
         "Answer Depth: QUICK — Be direct and concise. Give the exact answer or definition first, with minimal extra prose."
     ),
     AnswerDepth.CONCEPTUAL: (
-        "Answer Depth: CONCEPTUAL — Explain the core mental model, why it exists, how it works internally, and a concrete example."
+        "Answer Depth: CONCEPTUAL — Explain the core mental model, why it exists, how it works internally, "
+        "a simple beginner-friendly example first, and (when relevant to the User Context Profile) "
+        "how it connects to their current stack and whether/when to prioritize learning it."
     ),
     AnswerDepth.COMPARISON: (
         "Answer Depth: COMPARISON — Provide a clear side-by-side comparison (use a clean Markdown table if helpful), highlight key trade-offs, and end with concrete 'when to choose which' guidance."
@@ -121,7 +123,10 @@ def build_prompts(
             "Even if the code has no comments or documentation, explain how it works.\n"
             "Explicitly separate: (1) From your documents (with [chunk_id] if used), "
             "(2) General technical knowledge, and (3) Code / context inferences "
-            "(distinguishing what the code actually does vs. likely developer intent)."
+            "(distinguishing what the code actually does vs. likely developer intent).\n"
+            "If a specific detail asked about (e.g., a secret, config, or feature) is absent from the "
+            "supplied code or passages, state clearly that it is not found or not mentioned instead of "
+            "guessing or listing an empty 'From your documents' claim."
         )
     else:
         mode_instruction = (

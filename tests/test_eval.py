@@ -133,6 +133,14 @@ def test_per_pillar_scorers() -> None:
     )
     assert score_unavailable_info({}, unavail_honest)["honesty_rate"] == 1.0
 
+    unavail_honest_with_code_ref = AnswerResult(
+        answer="PaymentService.java [PaymentService::c1] does not mention any Stripe webhook secret.",
+        citations=["PaymentService::c1"],
+        found=True,
+        intent=IntentType.CODE_UNDERSTANDING,
+    )
+    assert score_unavailable_info({}, unavail_honest_with_code_ref)["honesty_rate"] == 1.0
+
     oos = AnswerResult(
         answer="That question appears to be outside my supported scope.",
         citations=[],
