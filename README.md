@@ -64,6 +64,17 @@ QUERY (SSE Streaming)
 
 ## 4. Quick Start
 
+### Prerequisites
+- **Python 3.11+**
+- **Node.js 18+ & npm** (for the React frontend)
+- **Optional:** **Docker** (if you want to run PostgreSQL via `docker-compose.yml`) or **Ollama** (for 100% offline LLM inference)
+
+### What You Need (Zero-Cost Options)
+Pick **at least one** LLM provider for `.env`:
+- **Gemini (Free Tier):** Get an API key from [Google AI Studio](https://aistudio.google.com/) → `GEMINI_API_KEY`
+- **Groq (Free Tier):** Get an API key from [GroqCloud Console](https://console.groq.com/) → `GROQ_API_KEY`
+- **Ollama (100% Local/Offline):** Install from [ollama.com](https://ollama.com/) and pull a model (e.g., `ollama pull llama3.1:8b`) → `LLM_PROVIDER=ollama`
+
 ### 1. Clone & Install Backend
 ```bash
 git clone https://github.com/SpandanilDutta/personal-rag-assistant.git
@@ -82,7 +93,9 @@ pip install -r requirements.txt
 ```bash
 cp .env.example .env
 ```
-Edit `.env` with your chosen provider key (`GEMINI_API_KEY`, `GROQ_API_KEY`, or `LLM_PROVIDER=ollama` / `tiered`), optional `DATABASE_URL` (defaults to local `store/rag_assistant.db` if omitted), and optional S3 credentials (`STORAGE_BACKEND=local` works out of the box).
+Edit `.env` with your chosen provider key (`GEMINI_API_KEY`, `GROQ_API_KEY`, or `LLM_PROVIDER=ollama` / `tiered`).
+- **Database:** Works out of the box with local SQLite (`store/rag_assistant.db`). To use PostgreSQL instead, start Postgres (`docker compose up -d postgres` or local Postgres) and set `DATABASE_URL` in `.env`.
+- **File Storage:** Works out of the box with `STORAGE_BACKEND=local`. Set `STORAGE_BACKEND=s3` and your bucket details in `.env` to use AWS S3 / MinIO / Cloudflare R2.
 
 ### 3. Run the Backend & Frontend
 **Terminal 1 — FastAPI Backend:**
