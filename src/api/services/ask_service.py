@@ -7,13 +7,22 @@ import re
 from collections.abc import Iterator
 from typing import Any
 
-from api.dto.ask_dto import AskRequest, AskResponse, CitationOut
+from api.dto.ask_dto import AskRequest, AskResponse, CitationOut, TokenUsageOut, WebSourceOut
 from api.exceptions.handlers import NotFoundError
 from api.repositories.chat_repository import ChatRepository
 from api.repositories.message_repository import MessageRepository
+from api.services.usage_service import UsageService
 from rag.config import Settings
 from rag.generation.answer import answer_question, stream_answer_question
-from rag.interfaces import Embedder, KeywordIndex, LLMClient, Reranker, SemanticCache, VectorStore
+from rag.interfaces import (
+    Embedder,
+    KeywordIndex,
+    LLMClient,
+    Reranker,
+    SemanticCache,
+    VectorStore,
+    WebSearchClient,
+)
 from rag.models import AnswerResult
 from rag.retrieval.hybrid import HybridRetriever
 from rag.retrieval.vector import VectorRetriever
@@ -47,6 +56,8 @@ class AskService:
         cache: SemanticCache | None = None,
         keyword_index: KeywordIndex | None = None,
         reranker: Reranker | None = None,
+        web_client: WebSearchClient | None = None,
+        usage_service: UsageService | None = None,
     ) -> None:
         self._settings = settings
         self._chat_repo = chat_repo
@@ -57,6 +68,8 @@ class AskService:
         self._cache = cache
         self._keyword_index = keyword_index
         self._reranker = reranker
+        self._web_client = web_client
+        self._usage_service = usage_service
 
     def _build_retriever(self) -> VectorRetriever | HybridRetriever:
         vector_retriever = VectorRetriever(
@@ -129,7 +142,12 @@ class AskService:
             cache=self._cache,
             corpus_version=f"chat:{chat_id}",
             chat_history=chat_history or None,
+            web_search=body.web_search,
+            web_client=self._web_client,
         )
+
+        if self._usage_service is not None:
+            self._usage_service.record_result(chat_id, result)
 
         citations_payload = (
             result.citation_details
@@ -146,6 +164,20 @@ class AskService:
             provider_used=result.provider_used,
         )
 
+        usage_out = (
+            TokenUsageOut(
+                prompt_tokens=result.usage.prompt_tokens,
+                completion_tokens=result.usage.completion_tokens,
+                total_tokens=result.usage.total_tokens,
+            )
+            if result.usage is not None
+            else None
+        )
+        web_sources_out = [
+            WebSourceOut(title=w.title, url=w.url, snippet=w.snippet)
+            for w in result.web_sources
+        ]
+
         return AskResponse(
             answer=result.answer,
             found=result.found,
@@ -156,6 +188,8 @@ class AskService:
             invalid_citations=result.invalid_citations,
             message_id=msg_row.id,
             chat_title=chat_title,
+            usage=usage_out,
+            web_sources=web_sources_out,
         )
 
     def ask_stream(self, chat_id: str, body: AskRequest) -> Iterator[str]:
@@ -193,6 +227,8 @@ class AskService:
                     cache=self._cache,
                     corpus_version=f"chat:{chat_id}",
                     chat_history=chat_history or None,
+                    web_search=body.web_search,
+                    web_client=self._web_client,
                 ):
                     etype = event["type"]
                     if etype == "meta":
@@ -209,6 +245,8 @@ class AskService:
                         yield _sse_frame("token", {"text": event["text"]})
                     elif etype == "done":
                         result: AnswerResult = event["result"]
+                        if self._usage_service is not None:
+                            self._usage_service.record_result(chat_id, result)
                         citations_payload = (
                             result.citation_details
                             if result.citation_details
@@ -222,6 +260,19 @@ class AskService:
                             intent=result.intent.value,
                             provider_used=result.provider_used,
                         )
+                        usage_payload = (
+                            {
+                                "prompt_tokens": result.usage.prompt_tokens,
+                                "completion_tokens": result.usage.completion_tokens,
+                                "total_tokens": result.usage.total_tokens,
+                            }
+                            if result.usage is not None
+                            else None
+                        )
+                        web_sources_payload = [
+                            {"title": w.title, "url": w.url, "snippet": w.snippet}
+                            for w in result.web_sources
+                        ]
                         yield _sse_frame(
                             "done",
                             {
@@ -233,6 +284,8 @@ class AskService:
                                 "provider_used": result.provider_used,
                                 "cache_hit": result.cache_hit,
                                 "chat_title": chat_title,
+                                "usage": usage_payload,
+                                "web_sources": web_sources_payload,
                             },
                         )
             except Exception as exc:  # noqa: BLE001 - surface friendly SSE error

@@ -12,8 +12,8 @@ from rag.config import Settings
 from rag.generation.prompt import build_prompts
 from rag.generation.router import classify_answer_depth, classify_intent
 from rag.generation.validator import validate_citations
-from rag.interfaces import LLMClient, SemanticCache
-from rag.models import AnswerResult, IntentType
+from rag.interfaces import LLMClient, SemanticCache, WebSearchClient
+from rag.models import AnswerResult, IntentType, TokenUsage, WebSearchResult
 
 NOT_FOUND_MESSAGE = "I could not find this in your documents."
 OUT_OF_SCOPE_MESSAGE = (
@@ -50,13 +50,16 @@ def answer_question(
     cache: SemanticCache | None = None,
     corpus_version: str = "",
     chat_history: list[tuple[str, str]] | None = None,
+    web_search: bool = False,
+    web_client: WebSearchClient | None = None,
 ) -> AnswerResult:
     """Run the full context-aware RAG query pipeline and return a verified AnswerResult."""
-    # Bypass semantic cache when chat_history is non-empty so follow-ups don't replay stale answers.
+    # Bypass semantic cache when chat_history is non-empty or web_search is enabled.
     use_cache = (
         cache is not None
         and settings.semantic_cache.enabled
         and not chat_history
+        and not web_search
     )
     query_embedding = retriever.embed_query(question)
     context_key = (
@@ -91,6 +94,7 @@ def answer_question(
         settings.retrieval.min_relevance_score,
         pasted_code=pasted_code,
         chat_history=chat_history,
+        web_search=web_search,
     )
 
     if intent == IntentType.OUT_OF_SCOPE:
@@ -101,6 +105,10 @@ def answer_question(
             intent=IntentType.OUT_OF_SCOPE,
         )
 
+    web_results: list[WebSearchResult] = []
+    if web_search and web_client is not None and settings.web_search.enabled:
+        web_results = web_client.search(question, max_results=settings.web_search.max_results)
+
     depth = classify_answer_depth(question, intent, pasted_code=pasted_code)
     system_prompt, user_prompt = build_prompts(
         question,
@@ -110,6 +118,7 @@ def answer_question(
         depth=depth,
         user_profile=settings.user_profile,
         chat_history=chat_history,
+        web_results=web_results,
     )
 
     generate_with_meta = getattr(llm_client, "generate_with_metadata", None)
@@ -125,6 +134,8 @@ def answer_question(
         raw_answer = llm_client.generate(system_prompt, user_prompt)
         provider_used = str(getattr(llm_client, "last_provider_used", "") or "")
 
+    usage: TokenUsage | None = getattr(llm_client, "last_usage", None)
+
     # For pure technical knowledge (no doc grounding), ensure no fake doc citations remain.
     validation_pool = [] if intent == IntentType.TECHNICAL_KNOWLEDGE else retrieved
     validation = validate_citations(raw_answer, validation_pool)
@@ -138,6 +149,8 @@ def answer_question(
             intent=intent,
             invalid_citations=validation.invalid_citations,
             provider_used=provider_used,
+            usage=usage,
+            web_sources=web_results,
         )
 
     found = (
@@ -169,6 +182,8 @@ def answer_question(
         provider_used=provider_used,
         cache_hit=False,
         citation_details=citation_details,
+        usage=usage,
+        web_sources=web_results,
     )
 
     if (
@@ -187,6 +202,9 @@ def _finalize_answer(
     intent: IntentType,
     retrieved: list[Any],
     provider_used: str,
+    *,
+    usage: TokenUsage | None = None,
+    web_sources: list[WebSearchResult] | None = None,
 ) -> AnswerResult:
     validation_pool = [] if intent == IntentType.TECHNICAL_KNOWLEDGE else retrieved
     validation = validate_citations(raw_answer, validation_pool)
@@ -200,6 +218,8 @@ def _finalize_answer(
             invalid_citations=validation.invalid_citations,
             provider_used=provider_used,
             cache_hit=False,
+            usage=usage,
+            web_sources=list(web_sources or []),
         )
 
     found = (
@@ -229,6 +249,8 @@ def _finalize_answer(
         provider_used=provider_used,
         cache_hit=False,
         citation_details=citation_details,
+        usage=usage,
+        web_sources=list(web_sources or []),
     )
 
 
@@ -243,12 +265,15 @@ def stream_answer_question(
     cache: SemanticCache | None = None,
     corpus_version: str = "",
     chat_history: list[tuple[str, str]] | None = None,
+    web_search: bool = False,
+    web_client: WebSearchClient | None = None,
 ) -> Iterator[dict[str, Any]]:
     """Yield streaming events: {'type': 'meta'|'token'|'done', ...}."""
     use_cache = (
         cache is not None
         and settings.semantic_cache.enabled
         and not chat_history
+        and not web_search
     )
     query_embedding = retriever.embed_query(question)
     context_key = (
@@ -291,6 +316,7 @@ def stream_answer_question(
         settings.retrieval.min_relevance_score,
         pasted_code=pasted_code,
         chat_history=chat_history,
+        web_search=web_search,
     )
 
     if intent == IntentType.OUT_OF_SCOPE:
@@ -310,6 +336,10 @@ def stream_answer_question(
         yield {"type": "done", "result": oos_result}
         return
 
+    web_results: list[WebSearchResult] = []
+    if web_search and web_client is not None and settings.web_search.enabled:
+        web_results = web_client.search(question, max_results=settings.web_search.max_results)
+
     depth = classify_answer_depth(question, intent, pasted_code=pasted_code)
     system_prompt, user_prompt = build_prompts(
         question,
@@ -319,6 +349,7 @@ def stream_answer_question(
         depth=depth,
         user_profile=settings.user_profile,
         chat_history=chat_history,
+        web_results=web_results,
     )
 
     stream_with_meta = getattr(llm_client, "generate_stream_with_metadata", None)
@@ -362,7 +393,15 @@ def stream_answer_question(
             chunks_out.append(tok)
             yield {"type": "token", "text": tok}
 
-    result = _finalize_answer("".join(chunks_out), intent, retrieved, provider_used)
+    usage: TokenUsage | None = getattr(llm_client, "last_usage", None)
+    result = _finalize_answer(
+        "".join(chunks_out),
+        intent,
+        retrieved,
+        provider_used,
+        usage=usage,
+        web_sources=web_results,
+    )
     if (
         use_cache
         and cache is not None

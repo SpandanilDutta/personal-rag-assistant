@@ -7,6 +7,8 @@ from collections.abc import Iterator
 
 import httpx
 
+from rag.models import TokenUsage
+
 
 class OllamaLLMClient:
     """Calls a locally running Ollama server via /api/chat."""
@@ -24,8 +26,22 @@ class OllamaLLMClient:
         self._temperature = temperature
         self._max_tokens = max_tokens
         self._timeout = float(timeout_seconds)
+        self.last_usage: TokenUsage | None = None
+
+    @staticmethod
+    def _extract_usage(data: dict) -> TokenUsage | None:
+        if "prompt_eval_count" not in data and "eval_count" not in data:
+            return None
+        prompt_tokens = int(data.get("prompt_eval_count", 0) or 0)
+        completion_tokens = int(data.get("eval_count", 0) or 0)
+        return TokenUsage(
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            total_tokens=prompt_tokens + completion_tokens,
+        )
 
     def generate(self, system_prompt: str, user_prompt: str) -> str:
+        self.last_usage = None
         payload = {
             "model": self._model,
             "stream": False,
@@ -41,10 +57,12 @@ class OllamaLLMClient:
         response = httpx.post(self._endpoint, json=payload, timeout=self._timeout)
         response.raise_for_status()
         data = response.json()
+        self.last_usage = self._extract_usage(data)
         return str(data.get("message", {}).get("content", "")).strip()
 
     def generate_stream(self, system_prompt: str, user_prompt: str) -> Iterator[str]:
         """Yield text chunks incrementally from Ollama's NDJSON /api/chat stream."""
+        self.last_usage = None
         payload = {
             "model": self._model,
             "stream": True,
@@ -65,6 +83,10 @@ class OllamaLLMClient:
                 if not line:
                     continue
                 data = json.loads(line)
+                if data.get("done"):
+                    usage = self._extract_usage(data)
+                    if usage is not None:
+                        self.last_usage = usage
                 content = str(data.get("message", {}).get("content", ""))
                 if content:
                     yield content

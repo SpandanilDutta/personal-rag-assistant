@@ -7,6 +7,7 @@ export function MainLayout({
   onToggleSidebar,
   activeChatTitle,
   fileCount,
+  rightActions,
   error,
   onDismissError,
   children,
@@ -63,18 +64,21 @@ export function MainLayout({
             )}
           </div>
 
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className={`px-2.5 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 cursor-pointer transition ${
-              isDark
-                ? "border-white/[0.1] bg-[#1A1C20] text-[#ECECF1] hover:bg-white/[0.08]"
-                : "border-[#E7E5E4] bg-white text-[#18181B] hover:bg-stone-100"
-            }`}
-          >
-            <span>{isDark ? "☀️" : "🌙"}</span>
-            <span>{isDark ? "Light" : "Dark"}</span>
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            {rightActions}
+            <button
+              type="button"
+              onClick={toggleTheme}
+              className={`px-2.5 py-1 rounded-full text-xs font-medium border flex items-center gap-1.5 cursor-pointer transition ${
+                isDark
+                  ? "border-white/[0.1] bg-[#1A1C20] text-[#ECECF1] hover:bg-white/[0.08]"
+                  : "border-[#E7E5E4] bg-white text-[#18181B] hover:bg-stone-100"
+              }`}
+            >
+              <span>{isDark ? "☀️" : "🌙"}</span>
+              <span>{isDark ? "Light" : "Dark"}</span>
+            </button>
+          </div>
         </header>
 
         {error && (

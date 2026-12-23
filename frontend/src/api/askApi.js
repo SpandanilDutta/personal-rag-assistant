@@ -2,17 +2,18 @@ import { API_BASE_URL } from "../config/env.js";
 import axiosInstance from "./Instance/axiosInstance.js";
 
 export const askApi = {
-  ask: (chatId, question, pastedCode) =>
+  ask: (chatId, question, pastedCode, webSearch = false) =>
     axiosInstance.post(`/chats/${chatId}/ask`, {
       question,
       pasted_code: pastedCode?.trim() ? pastedCode : null,
+      web_search: Boolean(webSearch),
     }),
 
   async askStream(
     chatId,
     question,
     pastedCode,
-    { onMeta, onToken, onDone, onError, signal }
+    { onMeta, onToken, onDone, onError, signal, webSearch = false }
   ) {
     const response = await fetch(`${API_BASE_URL}/chats/${chatId}/ask/stream`, {
       method: "POST",
@@ -21,6 +22,7 @@ export const askApi = {
       body: JSON.stringify({
         question,
         pasted_code: pastedCode?.trim() ? pastedCode : null,
+        web_search: Boolean(webSearch),
       }),
     });
 

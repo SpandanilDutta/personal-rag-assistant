@@ -10,9 +10,11 @@ from api.config.database import create_db_engine, create_session_factory, init_d
 from api.repositories.chat_repository import ChatRepository
 from api.repositories.file_repository import FileRepository
 from api.repositories.message_repository import MessageRepository
+from api.repositories.usage_repository import UsageRepository
 from api.services.ask_service import AskService
 from api.services.chat_service import ChatService
 from api.services.file_service import FileService
+from api.services.usage_service import UsageService
 from rag.config import Settings
 from rag.interfaces import (
     Embedder,
@@ -22,6 +24,7 @@ from rag.interfaces import (
     Reranker,
     SemanticCache,
     VectorStore,
+    WebSearchClient,
 )
 
 
@@ -51,6 +54,7 @@ class AppContainer:
     chat_service: ChatService
     file_service: FileService
     ask_service: AskService
+    usage_service: UsageService
 
 
 def build_container(
@@ -64,6 +68,7 @@ def build_container(
     llm_client: LLMClient | None = None,
     keyword_index: KeywordIndex | None = None,
     reranker: Reranker | None = None,
+    web_client: WebSearchClient | None = None,
 ) -> AppContainer:
     """Construct AppContainer once during FastAPI lifespan startup."""
     active_engine = engine or create_db_engine(settings.api.database_url)
@@ -73,6 +78,8 @@ def build_container(
     chat_repo = ChatRepository(session_factory)
     file_repo = FileRepository(session_factory)
     message_repo = MessageRepository(session_factory)
+    usage_repo = UsageRepository(session_factory)
+    usage_service = UsageService(usage_repo=usage_repo, settings=settings)
 
     if embedder is None:
         from rag.adapters.embedder_st import SentenceTransformerEmbedder
@@ -123,6 +130,12 @@ def build_container(
             device=settings.embedding.device,
         )
 
+    active_web_client = web_client
+    if active_web_client is None and settings.web_search.enabled:
+        from rag.adapters.web_search_ddg import DuckDuckGoSearchClient
+
+        active_web_client = DuckDuckGoSearchClient()
+
     return AppContainer(
         settings=settings,
         chat_service=ChatService(
@@ -154,5 +167,8 @@ def build_container(
             cache=active_cache,
             keyword_index=active_keyword_index,
             reranker=active_reranker,
+            web_client=active_web_client,
+            usage_service=usage_service,
         ),
+        usage_service=usage_service,
     )

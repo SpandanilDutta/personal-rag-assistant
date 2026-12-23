@@ -113,6 +113,38 @@ class APISettings:
 
 
 @dataclass(frozen=True)
+class WebSearchSettings:
+    enabled: bool = True
+    max_results: int = 5
+
+
+@dataclass(frozen=True)
+class ProviderUsageLimit:
+    requests_per_day: int = 0
+    tokens_per_day: int = 0
+    unlimited: bool = False
+
+
+@dataclass(frozen=True)
+class UsageLimitsSettings:
+    gemini: ProviderUsageLimit = field(
+        default_factory=lambda: ProviderUsageLimit(
+            requests_per_day=1500, tokens_per_day=1000000, unlimited=False
+        )
+    )
+    groq: ProviderUsageLimit = field(
+        default_factory=lambda: ProviderUsageLimit(
+            requests_per_day=14400, tokens_per_day=500000, unlimited=False
+        )
+    )
+    ollama: ProviderUsageLimit = field(
+        default_factory=lambda: ProviderUsageLimit(
+            requests_per_day=0, tokens_per_day=0, unlimited=True
+        )
+    )
+
+
+@dataclass(frozen=True)
 class Settings:
     llm: LLMSettings
     embedding: EmbeddingSettings
@@ -123,6 +155,8 @@ class Settings:
     storage: StorageSettings = field(default_factory=StorageSettings)
     api: APISettings = field(default_factory=APISettings)
     user_profile: UserProfileSettings = field(default_factory=UserProfileSettings)
+    web_search: WebSearchSettings = field(default_factory=WebSearchSettings)
+    usage_limits: UsageLimitsSettings = field(default_factory=UsageLimitsSettings)
 
 
 def load_settings(
@@ -160,6 +194,12 @@ def load_settings(
     profile_raw = raw.get("user_profile", {})
     if not isinstance(profile_raw, dict):
         profile_raw = {}
+    web_raw = raw.get("web_search", {})
+    if not isinstance(web_raw, dict):
+        web_raw = {}
+    limits_raw = raw.get("usage_limits", {})
+    if not isinstance(limits_raw, dict):
+        limits_raw = {}
 
     provider = os.getenv("LLM_PROVIDER") or str(llm_raw.get("provider", "gemini"))
     provider = provider.strip().lower()
@@ -299,6 +339,28 @@ def load_settings(
         preferences=str(profile_raw.get("preferences", "") or "").strip(),
     )
 
+    web_search = WebSearchSettings(
+        enabled=bool(web_raw.get("enabled", True)),
+        max_results=max(1, int(web_raw.get("max_results", 5))),
+    )
+
+    def _parse_limit(key: str, default: ProviderUsageLimit) -> ProviderUsageLimit:
+        item = limits_raw.get(key, {})
+        if not isinstance(item, dict):
+            return default
+        return ProviderUsageLimit(
+            requests_per_day=int(item.get("requests_per_day", default.requests_per_day)),
+            tokens_per_day=int(item.get("tokens_per_day", default.tokens_per_day)),
+            unlimited=bool(item.get("unlimited", default.unlimited)),
+        )
+
+    defaults = UsageLimitsSettings()
+    usage_limits = UsageLimitsSettings(
+        gemini=_parse_limit("gemini", defaults.gemini),
+        groq=_parse_limit("groq", defaults.groq),
+        ollama=_parse_limit("ollama", defaults.ollama),
+    )
+
     return Settings(
         llm=llm,
         embedding=embedding,
@@ -309,4 +371,6 @@ def load_settings(
         storage=storage,
         api=api,
         user_profile=user_profile,
+        web_search=web_search,
+        usage_limits=usage_limits,
     )

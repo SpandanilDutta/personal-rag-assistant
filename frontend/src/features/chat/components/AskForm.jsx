@@ -6,6 +6,7 @@ export function AskForm({ busy, uploading = false, onSubmit, onStop, onUploadFil
   const [question, setQuestion] = useState("");
   const [pastedCode, setPastedCode] = useState("");
   const [showCodeInput, setShowCodeInput] = useState(false);
+  const [webSearch, setWebSearch] = useState(false);
   const textareaRef = useRef(null);
   const fileInputRef = useRef(null);
 
@@ -22,7 +23,7 @@ export function AskForm({ busy, uploading = false, onSubmit, onStop, onUploadFil
     const code = showCodeInput ? pastedCode : "";
     setQuestion("");
     setPastedCode("");
-    await onSubmit(q, code);
+    await onSubmit(q, code, webSearch);
   }
 
   function handleSubmit(e) {
@@ -121,6 +122,26 @@ export function AskForm({ busy, uploading = false, onSubmit, onStop, onUploadFil
               >
                 <span>&lt;/&gt;</span>
                 <span>Code</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setWebSearch((v) => !v)}
+                title="Toggle optional free DuckDuckGo web search"
+                className={`px-2.5 py-1 rounded-lg text-xs flex items-center gap-1.5 border cursor-pointer transition ${
+                  webSearch
+                    ? "border-emerald-500/60 bg-emerald-500/15 text-emerald-400"
+                    : isDark
+                    ? "border-white/[0.08] text-zinc-300 hover:bg-white/[0.06]"
+                    : "border-[#E7E5E4] text-zinc-600 hover:bg-stone-100"
+                }`}
+              >
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                </svg>
+                <span>Web</span>
               </button>
             </div>
 

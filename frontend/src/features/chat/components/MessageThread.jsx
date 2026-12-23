@@ -204,6 +204,17 @@ export function MessageThread({
                       {m.provider_used}
                     </span>
                   )}
+                  {m.usage && m.usage.total_tokens > 0 && (
+                    <span
+                      className={`px-2 py-0.5 rounded-full border ${
+                        isDark
+                          ? "bg-white/[0.04] border-white/[0.08] text-zinc-400"
+                          : "bg-stone-100 border-[#E7E5E4] text-zinc-600"
+                      }`}
+                    >
+                      {m.usage.total_tokens} tokens
+                    </span>
+                  )}
                   {m.cache_hit && (
                     <span
                       className={`px-2 py-0.5 rounded-full border ${
@@ -247,6 +258,42 @@ export function MessageThread({
                           onClick={onSelectCitation}
                         />
                       ))}
+                    </div>
+                  </div>
+                )}
+
+                {m.web_sources && m.web_sources.length > 0 && (
+                  <div className="pt-2 space-y-1.5">
+                    <div className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500">
+                      Web Sources
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {m.web_sources.map((ws, idx) => {
+                        let domain = ws.url;
+                        try {
+                          domain = new URL(ws.url).hostname.replace(/^www\./, "");
+                        } catch {
+                          // keep raw url
+                        }
+                        return (
+                          <a
+                            key={`${ws.url}-${idx}`}
+                            href={ws.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={`p-2.5 rounded-xl border text-left transition block ${
+                              isDark
+                                ? "bg-[#1A1C20] border-white/[0.08] hover:border-emerald-500/50"
+                                : "bg-white border-[#E7E5E4] hover:border-emerald-500/60"
+                            }`}
+                          >
+                            <div className="text-xs font-medium truncate">{ws.title}</div>
+                            <div className="text-[11px] text-emerald-500 truncate mt-0.5">
+                              {domain}
+                            </div>
+                          </a>
+                        );
+                      })}
                     </div>
                   </div>
                 )}

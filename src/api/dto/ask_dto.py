@@ -17,6 +17,18 @@ class CitationOut(BaseModel):
     score: float | None = None
 
 
+class TokenUsageOut(BaseModel):
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
+class WebSourceOut(BaseModel):
+    title: str
+    url: str
+    snippet: str = ""
+
+
 class MessageOut(BaseModel):
     id: str
     chat_id: str
@@ -32,6 +44,7 @@ class MessageOut(BaseModel):
 class AskRequest(BaseModel):
     question: str = Field(..., min_length=1)
     pasted_code: str | None = None
+    web_search: bool = False
 
 
 class AskResponse(BaseModel):
@@ -44,4 +57,6 @@ class AskResponse(BaseModel):
     invalid_citations: list[str] = Field(default_factory=list)
     message_id: str
     chat_title: str = ""
+    usage: TokenUsageOut | None = None
+    web_sources: list[WebSourceOut] = Field(default_factory=list)
     extra: dict[str, Any] = Field(default_factory=dict)

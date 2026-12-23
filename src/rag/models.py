@@ -64,6 +64,24 @@ class RetrievedChunk:
 
 
 @dataclass(frozen=True)
+class TokenUsage:
+    """Token consumption reported by an LLM provider."""
+
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+
+
+@dataclass(frozen=True)
+class WebSearchResult:
+    """Single web search result returned by a WebSearchClient."""
+
+    title: str
+    url: str
+    snippet: str
+
+
+@dataclass(frozen=True)
 class AnswerResult:
     """Final response returned by the RAG answer orchestrator."""
 
@@ -75,3 +93,5 @@ class AnswerResult:
     provider_used: str = ""
     cache_hit: bool = False
     citation_details: list[dict[str, Any]] = field(default_factory=list)
+    usage: TokenUsage | None = None
+    web_sources: list[WebSearchResult] = field(default_factory=list)

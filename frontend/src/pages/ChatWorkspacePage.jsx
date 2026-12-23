@@ -1,7 +1,9 @@
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
+import { usageApi } from "../api/usageApi.js";
 import { Button } from "../component/ui/button/Button.jsx";
 import { Sidebar } from "../component/ui/sidebar/Sidebar.jsx";
 import { Topbar } from "../component/ui/topbar/Topbar.jsx";
+import { UsageMeter } from "../component/ui/topbar/UsageMeter.jsx";
 import { useChatContext } from "../context/ChatContext.jsx";
 import { AskForm } from "../features/chat/components/AskForm.jsx";
 import { ChatList } from "../features/chat/components/ChatList.jsx";
@@ -16,8 +18,23 @@ import { MainLayout } from "../layouts/MainLayout.jsx";
 
 export function ChatWorkspacePage() {
   const { chats, activeChatId, files, messages, error, setError } = useChatContext();
+  const [usage, setUsage] = useState(null);
+
+  const refreshUsage = useCallback(async () => {
+    try {
+      const res = await usageApi.getUsage();
+      setUsage(res);
+    } catch {
+      // ignore usage poll failures
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshUsage();
+  }, [refreshUsage]);
+
   const { busy, createNewChat, renameChat, removeChat, sendQuestion, stopStreaming } =
-    useChatWorkspace();
+    useChatWorkspace({ onAfterAsk: refreshUsage });
   const { uploading, uploadFiles, ingestText, removeFile, openFile } = useDocumentActions();
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -61,6 +78,7 @@ export function ChatWorkspacePage() {
       onToggleSidebar={() => setSidebarCollapsed((v) => !v)}
       activeChatTitle={activeChat?.title || ""}
       fileCount={files.length}
+      rightActions={<UsageMeter usage={usage} />}
       error={error}
       onDismissError={() => setError("")}
     >
@@ -69,7 +87,7 @@ export function ChatWorkspacePage() {
         messages={messages}
         busy={busy}
         onSelectCitation={setActiveCitation}
-        onSelectStarter={(prompt) => sendQuestion(prompt, "")}
+        onSelectStarter={(prompt) => sendQuestion(prompt, "", false)}
       />
       {activeChatId && (
         <AskForm

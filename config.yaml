@@ -69,3 +69,21 @@ api:
   cors_origins:
     - http://localhost:5173
     - http://127.0.0.1:5173
+
+web_search:
+  enabled: true
+  max_results: 5
+
+usage_limits:
+  gemini:
+    requests_per_day: 1500
+    tokens_per_day: 1000000
+    unlimited: false
+  groq:
+    requests_per_day: 14400
+    tokens_per_day: 500000
+    unlimited: false
+  ollama:
+    requests_per_day: 0
+    tokens_per_day: 0
+    unlimited: true

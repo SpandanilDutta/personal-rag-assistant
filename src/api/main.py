@@ -22,9 +22,10 @@ from api.controllers.ask_controller import router as ask_router
 from api.controllers.chat_controller import router as chat_router
 from api.controllers.file_controller import router as file_router
 from api.controllers.health_controller import router as health_router
+from api.controllers.usage_controller import router as usage_router
 from api.exceptions.handlers import register_exception_handlers
 from rag.config import Settings, load_settings
-from rag.interfaces import Embedder, FileStorage, LLMClient, SemanticCache, VectorStore
+from rag.interfaces import Embedder, FileStorage, LLMClient, SemanticCache, VectorStore, WebSearchClient
 
 
 def create_app(
@@ -36,6 +37,7 @@ def create_app(
     storage: FileStorage | None = None,
     cache: SemanticCache | None = None,
     llm_client: LLMClient | None = None,
+    web_client: WebSearchClient | None = None,
     frontend_dist_dir: Path | None = Path("frontend/dist"),
 ) -> FastAPI:
     """Create and configure the layered FastAPI application."""
@@ -51,6 +53,7 @@ def create_app(
             storage=storage,
             cache=cache,
             llm_client=llm_client,
+            web_client=web_client,
         )
         yield
 
@@ -62,6 +65,7 @@ def create_app(
     app.include_router(chat_router)
     app.include_router(file_router)
     app.include_router(ask_router)
+    app.include_router(usage_router)
 
     if frontend_dist_dir is not None and frontend_dist_dir.exists():
         app.mount("/", StaticFiles(directory=str(frontend_dist_dir), html=True), name="frontend")

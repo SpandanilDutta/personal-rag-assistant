@@ -8,7 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Protocol
 
-from rag.models import AnswerResult, Chunk, RawDocument, RetrievedChunk
+from rag.models import AnswerResult, Chunk, RawDocument, RetrievedChunk, WebSearchResult
 
 
 class Parser(Protocol):
@@ -115,3 +115,9 @@ class Reranker(Protocol):
         candidates: list[RetrievedChunk],
         top_n: int,
     ) -> list[RetrievedChunk]: ...
+
+
+class WebSearchClient(Protocol):
+    """Free web-search provider returning normalized WebSearchResult items."""
+
+    def search(self, query: str, max_results: int = 5) -> list[WebSearchResult]: ...

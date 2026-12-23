@@ -3,7 +3,7 @@ import { askApi } from "../../../api/askApi.js";
 import { chatApi } from "../../../api/chatApi.js";
 import { useChatContext } from "../../../context/ChatContext.jsx";
 
-export function useChatWorkspace() {
+export function useChatWorkspace({ onAfterAsk } = {}) {
   const {
     chats,
     activeChatId,
@@ -43,7 +43,7 @@ export function useChatWorkspace() {
     abortRef.current?.abort();
   }
 
-  async function sendQuestion(question, pastedCode) {
+  async function sendQuestion(question, pastedCode, webSearch = false) {
     if (!activeChatId || !question.trim() || busy) return false;
     setError("");
     setBusy(true);
@@ -81,6 +81,7 @@ export function useChatWorkspace() {
     try {
       await askApi.askStream(activeChatId, question, pastedCode, {
         signal: controller.signal,
+        webSearch,
         onMeta: (meta) => {
           if (meta.chat_title) {
             updateChatTitleInList(activeChatId, meta.chat_title);
@@ -120,6 +121,8 @@ export function useChatWorkspace() {
                     intent: done.intent || m.intent,
                     provider_used: done.provider_used || m.provider_used,
                     cache_hit: Boolean(done.cache_hit),
+                    usage: done.usage || null,
+                    web_sources: done.web_sources || [],
                     isStreaming: false,
                   }
                 : m
@@ -131,6 +134,7 @@ export function useChatWorkspace() {
         },
       });
       if (streamError) throw streamError;
+      onAfterAsk?.();
       return true;
     } catch (e) {
       if (e?.name === "AbortError") {

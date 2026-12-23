@@ -6,7 +6,7 @@ from collections.abc import Iterator, Mapping
 
 from rag.config import TieredRoutingSettings
 from rag.interfaces import LLMClient
-from rag.models import IntentType
+from rag.models import IntentType, TokenUsage
 
 
 class TieredLLMRouter:
@@ -29,6 +29,7 @@ class TieredLLMRouter:
         self._settings = settings or TieredRoutingSettings(enabled=True)
         self._labels = dict(provider_labels or {})
         self.last_provider_used: str = ""
+        self.last_usage: TokenUsage | None = None
 
     def select_primary_provider(
         self,
@@ -90,12 +91,14 @@ class TieredLLMRouter:
         candidates = self._candidate_order(primary)
         errors: list[str] = []
 
+        self.last_usage = None
         for name in candidates:
             client = self._providers[name]
             try:
                 text = client.generate(system_prompt, user_prompt)
                 label = self._labels.get(name, name)
                 self.last_provider_used = label
+                self.last_usage = getattr(client, "last_usage", None)
                 return text, label
             except Exception as exc:  # noqa: BLE001 - fall back to next configured tier
                 errors.append(f"{name}: {exc}")
@@ -130,6 +133,7 @@ class TieredLLMRouter:
         candidates = self._candidate_order(primary)
         errors: list[str] = []
 
+        self.last_usage = None
         for name in candidates:
             client = self._providers[name]
             label = self._labels.get(name, name)
@@ -139,16 +143,24 @@ class TieredLLMRouter:
                     raw_iter = iter(stream_fn(system_prompt, user_prompt))
                     first = next(raw_iter, None)
 
-                    def _chained(first_tok: str | None = first, rest: Iterator[str] = raw_iter) -> Iterator[str]:
-                        if first_tok is not None:
-                            yield first_tok
-                        yield from rest
+                    def _chained(
+                        first_tok: str | None = first,
+                        rest: Iterator[str] = raw_iter,
+                        used_client: LLMClient = client,
+                    ) -> Iterator[str]:
+                        try:
+                            if first_tok is not None:
+                                yield first_tok
+                            yield from rest
+                        finally:
+                            self.last_usage = getattr(used_client, "last_usage", None)
 
                     self.last_provider_used = label
                     return _chained(), label
 
                 text = client.generate(system_prompt, user_prompt)
                 self.last_provider_used = label
+                self.last_usage = getattr(client, "last_usage", None)
                 return iter([text] if text else []), label
             except Exception as exc:  # noqa: BLE001 - fall back to next configured tier
                 errors.append(f"{name}: {exc}")

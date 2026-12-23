@@ -11,10 +11,11 @@ sentence-transformers>=3.0.0,<4.0
 chromadb>=0.5.0,<1.0
 rank-bm25>=0.2.2,<1.0
 
-# Free-tier / local LLM providers
+# Free-tier / local LLM providers & optional web search
 google-genai>=1.0.0,<2.0
 groq>=0.11.0,<1.0
 httpx>=0.27.0,<1.0
+ddgs>=7.0.0,<10.0
 
 # Phase 2A: FastAPI backend, PostgreSQL, S3 storage
 fastapi>=0.115.0,<1.0

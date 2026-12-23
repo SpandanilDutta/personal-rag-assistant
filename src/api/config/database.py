@@ -45,7 +45,7 @@ def create_session_factory(engine: Engine) -> sessionmaker[Session]:
 
 def init_db(engine: Engine) -> None:
     """Import entities so metadata is registered, create missing tables, and add new columns."""
-    from api.entities import chat, chat_file, message  # noqa: F401
+    from api.entities import chat, chat_file, message, usage_log  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
 

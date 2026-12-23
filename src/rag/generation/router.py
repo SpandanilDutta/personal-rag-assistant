@@ -55,6 +55,7 @@ def classify_intent(
     *,
     pasted_code: str | None = None,
     chat_history: list[tuple[str, str]] | None = None,
+    web_search: bool = False,
 ) -> IntentType:
     """Route query without rejecting valid technical questions or follow-ups.
 
@@ -95,7 +96,7 @@ def classify_intent(
     if retrieved and best_score >= min_relevance_score:
         return IntentType.DOCUMENT_GROUNDED
 
-    if _OUT_OF_SCOPE_RE.search(question):
+    if _OUT_OF_SCOPE_RE.search(question) and not web_search:
         return IntentType.OUT_OF_SCOPE
 
     return IntentType.TECHNICAL_KNOWLEDGE
